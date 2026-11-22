@@ -1,0 +1,28 @@
+@media (prefers-reduced-motion: no-preference) {
+  .landing {
+    --entrance-offset: 48px;
+    --entrance-duration: 1000ms;
+  }
+
+  .login {
+    --entrance-offset: 6px;
+    --entrance-duration: 700ms;
+  }
+
+  .landing,
+  .login {
+    animation: page-enter var(--entrance-duration) ease-out;
+  }
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0.7;
+    transform: translateY(var(--entrance-offset));
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

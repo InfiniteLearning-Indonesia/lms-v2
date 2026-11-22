@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
 
-test("public readiness and disabled login remain usable across browser engines", async ({ page }) => {
+test("public navigation and disabled login remain usable across browser engines", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: /Ruang belajar yang mengikuti konteks Class/i })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ruang belajar Infinite Learning" })).toBeVisible();
 
   await Promise.all([
     page.waitForURL("**/status"),
-    page.getByRole("link", { name: "Status layanan" }).first().click(),
+    page.getByRole("link", { name: "Status layanan" }).click(),
   ]);
   await expect(page.getByRole("heading", { name: "Status layanan", exact: true })).toBeVisible();
 
@@ -15,5 +15,6 @@ test("public readiness and disabled login remain usable across browser engines",
     page.getByRole("link", { name: "Masuk" }).click(),
   ]);
   await expect(page.getByRole("heading", { name: "Masuk ke LMS" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Lanjutkan ke Login Aman" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Masuk", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Masuk dengan Google" })).toBeDisabled();
 });

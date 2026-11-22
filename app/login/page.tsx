@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { AlertCircle, ArrowLeft, KeyRound, Lock, Mail } from "lucide-react";
 import { useTranslations } from "next-intl";
+import entrance from "@/components/public/page-entrance.module.css";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,7 +47,7 @@ export default function LoginPage() {
           <ThemeToggle />
         </div>
 
-        <div className="w-full max-w-sm">
+        <div className={`${entrance.login} w-full max-w-sm`}>
           <Link href="/" className="mb-8 flex items-center gap-2 text-foreground sm:mb-10 lg:hidden">
             <ArrowLeft className="size-4" aria-hidden="true" />
             <span className="text-sm font-medium">{t("back")}</span>

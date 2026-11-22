@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 async function expectSecureKeyboardOrder(page: Page) {
   const visitedIds: string[] = [];
   const visitedText: string[] = [];
-  const loginButton = page.getByRole("button", { name: "Lanjutkan ke Login Aman" });
+  const loginButton = page.getByRole("button", { name: "Masuk", exact: true });
   const googleButton = page.getByRole("button", { name: "Masuk dengan Google" });
   const serviceStatus = page.getByRole("link", { name: "Cek Status Layanan LMS" });
 
@@ -22,7 +22,7 @@ async function expectSecureKeyboardOrder(page: Page) {
   await expect(serviceStatus).toBeFocused();
   expect(visitedIds).not.toContain("email");
   expect(visitedIds).not.toContain("password");
-  expect(visitedText.some((text) => text.includes("Lanjutkan ke Login Aman"))).toBe(false);
+  expect(visitedText).not.toContain("Masuk");
   expect(visitedText.some((text) => text.includes("Masuk dengan Google"))).toBe(false);
   await expect(loginButton).toBeDisabled();
   await expect(googleButton).toBeVisible();
@@ -41,8 +41,9 @@ test.describe("restored secure login", () => {
     await expect(page.getByLabel("Email", { exact: true })).toBeDisabled();
     await expect(page.getByLabel("Password", { exact: true })).toBeDisabled();
     await expect(page.getByRole("heading", { name: "Login belum tersedia" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Lanjutkan ke Login Aman" })).toBeDisabled();
-    await expect(page.getByRole("button", { name: "Lanjutkan ke Login Aman" })).toHaveAttribute(
+    const loginButton = page.getByRole("button", { name: "Masuk", exact: true });
+    await expect(loginButton).toBeDisabled();
+    await expect(loginButton).toHaveAttribute(
       "aria-describedby",
       "login-integration-note",
     );
@@ -58,8 +59,9 @@ test.describe("restored secure login", () => {
     await expect(page.getByRole("region", { name: "Infinite Learning" })).toBeHidden();
     await expect(page.getByRole("link", { name: "Kembali" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Masuk ke LMS" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Lanjutkan ke Login Aman" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Lanjutkan ke Login Aman" })).toBeDisabled();
+    const loginButton = page.getByRole("button", { name: "Masuk", exact: true });
+    await expect(loginButton).toBeVisible();
+    await expect(loginButton).toBeDisabled();
     await expect(page.getByRole("heading", { name: "Login belum tersedia" })).toBeVisible();
     await expectSecureKeyboardOrder(page);
     await expect(page).toHaveScreenshot("login-mobile-360.png", { fullPage: true, animations: "disabled" });

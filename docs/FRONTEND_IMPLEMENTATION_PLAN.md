@@ -137,6 +137,31 @@ Tidak boleh ada pemanggilan API bisnis langsung dari page atau visual component.
 - Target aksesibilitas adalah WCAG 2.2 AA: keyboard penuh, focus visible, semantic headings/forms/tables/dialogs, contrast, reduced motion, dan live region yang tidak berisik.
 - Rich content memakai format terstruktur dan renderer allowlist. Raw HTML tidak dirender melalui `dangerouslySetInnerHTML`.
 
+### 4.4 Animasi landing dan login
+
+Animasi landing, login, dan perpindahan dari landing ke login sudah diterapkan. Tinjau hasilnya sebelum uji coba animasi dashboard.
+
+| Momen | Rencana |
+|---|---|
+| Landing dibuka | Headline, deskripsi, dan tombol **Masuk ke LMS** bergerak bersama dari 48 px di bawah posisi akhir sambil fade in selama 1.000 ms. Efek hover kartu program tetap mengikuti interaksi pengguna. |
+| Login tampil | Judul dan form tampil sebagai satu kelompok. Konten bergerak dari 6 px di bawah posisi akhir sambil fade in selama 700 ms. Panel branding di desktop langsung tampil. |
+| Landing → login | Klik **Masuk ke LMS** langsung menjalankan navigasi ke `/login`. Animasi masuk di halaman tujuan memberi kesan transisi yang menyambung. |
+
+Saat `prefers-reduced-motion` aktif, konten tampil langsung. Tinjau pembukaan langsung `/` dan `/login`, navigasi lewat tombol, serta akses keyboard pada desktop dan mobile. Fokus dan kontrol mengikuti perilaku halaman tanpa menunggu animasi selesai.
+
+### 4.5 Animasi dashboard
+
+Gunakan transisi singkat untuk membantu pengguna mengenali perubahan pilihan, panel, atau status. Tampilkan respons kontrol, fokus keyboard, dan informasi penting segera. Simpan efek kilau dan zoom dekoratif untuk kartu program di landing. Jaga posisi baris, kolom, dan kontrol tetap stabil saat pengguna mengisi absensi atau nilai.
+
+| Area | Rencana |
+|---|---|
+| Pembelajaran | Uji coba dashboard pertama setelah animasi landing dan login ditinjau. Saat pengguna memilih Activity, sorotan pilihan berubah langsung. Hanya panel detail yang baru muncul dengan fade sekitar 120–180 ms. |
+| Kehadiran | Gunakan transisi modal yang sudah ada. Label dan warna status merespons langsung saat mentor mengisi absensi. |
+| Logbook | Pertimbangkan fade ringan pada panel detail ketika entri mentee yang dipilih berubah, setelah hasil uji coba Pembelajaran ditinjau. |
+| Pengumpulan dan Nilai | Tampilkan status dari hasil operasi, seperti **Menyimpan**, **Tersimpan**, atau **Gagal**, tanpa menggeser tabel. |
+
+Gunakan transisi CSS yang ada di komponen bersama. Saat `prefers-reduced-motion` aktif, tampilkan perubahan langsung dan pertahankan akses melalui keyboard serta layar sentuh. Tinjau uji coba di desktop dan mobile, termasuk saat pengguna cepat berpindah Activity, sebelum menerapkan pola yang sama di fitur lain. [Panduan W3C tentang animasi dari interaksi](https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions).
+
 ## 5. Kontrak API frontend
 
 ### 5.1 Transport dan session

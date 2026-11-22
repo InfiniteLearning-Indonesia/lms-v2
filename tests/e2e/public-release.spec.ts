@@ -1,16 +1,22 @@
 import { expect, test } from "@playwright/test";
 
-test("public landing is honest, responsive, and keyboard reachable", async ({ page }) => {
+test("public landing is focused on login and keyboard reachable on mobile", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "dark" });
   await page.goto("/");
 
-  await expect(page).toHaveTitle(/Ruang Belajar \| Infinite Learning LMS/);
-  await expect(page.getByRole("heading", { name: /Ruang belajar yang mengikuti konteks Class/i })).toBeVisible();
-  await expect(page.getByText("Menunggu identity owner", { exact: true })).toBeVisible();
-  await expect(page.getByText("Menunggu kontrak backend", { exact: true })).toBeVisible();
-  await expect(page.getByText(/bukan health monitoring real-time/i)).toBeVisible();
-  await expect(page.getByRole("link", { name: "Masuk" })).toBeVisible();
+  await expect(page).toHaveTitle("Infinite Learning LMS");
+  await expect(page.getByRole("heading", { name: "Ruang belajar Infinite Learning" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Masuk ke LMS" })).toHaveAttribute("href", "/login");
+  await expect(page.getByRole("link", { name: "Status layanan" })).toBeVisible();
+  await expect(page.locator("body")).not.toContainText(/FE[- ]?08|kesiapan saat ini|identity owner|kontrak backend/i);
+
+  const programs = page.getByRole("region", { name: "Program belajar" });
+  await expect(programs.getByRole("listitem")).toHaveCount(8);
+  await expect(programs.getByRole("link", { name: "Lihat semua program" })).toHaveAttribute(
+    "href",
+    "https://www.infinitelearning.id/program",
+  );
 
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
@@ -18,18 +24,39 @@ test("public landing is honest, responsive, and keyboard reachable", async ({ pa
   await page.keyboard.press("Home");
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: /Lewati navigasi/i })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
 });
 
-test("status page distinguishes UI readiness from integration readiness", async ({ page }) => {
+test("status page reports login availability in plain language", async ({ page }) => {
   await page.goto("/status");
 
   await expect(page).toHaveTitle("Status Layanan | Infinite Learning LMS");
   await expect(page.getByRole("heading", { name: "Status layanan", exact: true })).toBeVisible();
-  await expect(page.getByText("Tersedia", { exact: true })).toBeVisible();
-  await expect(page.getByText("Menunggu identity owner", { exact: true })).toBeVisible();
-  await expect(page.getByText("Menunggu backend", { exact: true })).toBeVisible();
-  await expect(page.getByText("Belum terverifikasi", { exact: true })).toBeVisible();
-  await expect(page.getByText(/tidak diaktifkan hanya untuk membuat demo/i)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Login belum tersedia" })).toBeVisible();
+  await expect(page.getByText("Status ini diperbarui secara manual.")).toBeVisible();
+  await expect(page.locator("body")).not.toContainText(/FE[- ]?08|identity owner|checkpoint|backend/i);
+});
+
+test("program caption appears on hover without overlapping the next column", async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 900 });
+  await page.goto("/");
+
+  const programs = page.getByRole("region", { name: "Program belajar" });
+  const card = programs.getByRole("article").filter({ hasText: "Certification for Educators" });
+  const adjacent = programs.getByRole("article").filter({ hasText: "Short/Mini Bootcamp" });
+  const caption = card.locator("p");
+  const titleOffset = () => card.evaluate((el) => (
+    el.querySelector("h3")!.getBoundingClientRect().top - el.getBoundingClientRect().top
+  ));
+  const initialOffset = await titleOffset();
+
+  await expect(caption).toHaveCSS("opacity", "0");
+  await card.hover();
+  await expect(caption).toHaveCSS("opacity", "1");
+  expect(await titleOffset()).toBeLessThan(initialOffset);
+  const [cardBox, adjacentBox] = await Promise.all([card.boundingBox(), adjacent.boundingBox()]);
+  expect(cardBox!.x + cardBox!.width).toBeLessThan(adjacentBox!.x);
 });
 
 test("production pages return the FE08 security header baseline", async ({ page }) => {
