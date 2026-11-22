@@ -1,22 +1,24 @@
 # Handoff Frontend LMS v3 untuk OpenCode
 
-**Diperbarui:** 21 September 2026
+**Diperbarui:** 26 Oktober 2026
 **Repository:** `lms-v2`  
 **Branch:** `fe-v3`  
-**HEAD:** `91558db` — `checkpoint(fe07): add admin operations UI shell`
-**Upstream saat handoff:** `origin/fe-v3` berada pada commit yang sama sebelum implementasi FE08
-**Worktree saat dokumen diperbarui:** FE08 release-hardening lokal `6/8` siap direview; commit pending
+**HEAD frontend lokal:** `1a5e536` — `checkpoint(fe08): finalization between frontend and fixture`
+**Backend HEAD lokal saat inspeksi:** `2cbbcbf` — `be-v3`; re-verify remote/current source di Hermes
+**Worktree frontend saat inspeksi:** bersih; FE08 committed, release integration `6/8`
 
 Dokumen ini adalah ringkasan operasional agar pekerjaan dapat dilanjutkan di OpenCode tanpa mengandalkan riwayat chat. Dokumen canonical tetap:
 
 - [Frontend Implementation Plan](FRONTEND_IMPLEMENTATION_PLAN.md)
 - [Implementation Status](IMPLEMENTATION_STATUS.md)
+- [Next Work Plan for Hermes](NEXT_WORK_PLAN_HERMES.md)
+- [Domain relationship and Assign Matrix clarification](DOMAIN_RELATIONSHIP_MENTEE_MENTOR_CLASS.md)
 - [Checkpoint FE01–FE08](checkpoints/)
 - [Backend status](../../api-lms-v2/docs/IMPLEMENTATION_STATUS.md)
 
 ## 1. Posisi saat ini
 
-FE00–FE07 telah memiliki commit checkpoint. FE08 release-hardening lokal sudah diimplementasikan pada working tree. Hanya FE00 yang berstatus `COMPLETED`; FE01–FE08 tetap `BLOCKED_BACKEND` karena mandatory journey HTTPS terhadap backend/identity owner/ops nyata serta final release evidence belum dapat dijalankan.
+FE00–FE08 memiliki commit checkpoint. FE08 local release-hardening sudah committed pada `1a5e536`. Hanya FE00 yang berstatus `COMPLETED`; FE01–FE08 tetap `BLOCKED_BACKEND` karena mandatory journey HTTPS terhadap backend/identity owner/ops nyata serta final release evidence belum dapat dijalankan. Status backend yang tercatat berasal dari checkout lokal `2cbbcbf`; periksa ulang remote dan OpenAPI pada awal sesi Hermes.
 
 | Checkpoint | Fokus | Posisi | Commit |
 |---|---|---|---|
@@ -28,13 +30,13 @@ FE00–FE07 telah memiliki commit checkpoint. FE08 release-hardening lokal sudah
 | FE05 | Completion dan credential | `BLOCKED_BACKEND 6/8` | `391eb35` |
 | FE06 | Attendance, izin/SP, logbook, mentoring | `BLOCKED_BACKEND 6/8` | `f04a94d` |
 | FE07 | Admin, reporting, jobs, migration/cutover | `BLOCKED_BACKEND 6/8` | `91558db` |
-| FE08 | Public UI, polish, cleanup, release gate | `BLOCKED_BACKEND 6/8`, commit pending | working tree |
+| FE08 | Public UI, polish, cleanup, release gate | `BLOCKED_BACKEND 6/8` | `1a5e536` |
 
 Angka terbaru setelah FE08 adalah **148 Vitest**, **31 Playwright Chromium**, **1 Firefox**, dan **1 WebKit**. Beberapa angka historis di `IMPLEMENTATION_STATUS.md` menunjukkan jumlah test pada saat checkpoint sebelumnya dan tidak boleh dibaca sebagai regresi terkini.
 
 ## 2. Keputusan product dan kontrak yang sudah dikunci
 
-1. LMS berpusat pada **Class**, bukan Program/Batch aktif.
+1. LMS berpusat pada **Class** sebagai unit akses. Class/Batch dapat memuat Program track untuk alokasi Personal Mentor; Program bukan authorization.
 2. User bersifat global dan dapat memiliki role kontekstual berbeda pada setiap Class.
 3. Authorization UI berasal dari **contextual capability backend**, bukan string role, specialization, atau label Site Admin.
 4. Class mendukung **multi-Teacher**. Kebiasaan satu Teacher per Class bukan invariant frontend/backend.
@@ -48,6 +50,10 @@ Angka terbaru setelah FE08 adalah **148 Vitest**, **31 Playwright Chromium**, **
 12. Raw HTML bebas tidak dirender. Rich content memakai struktur/allowlist; jangan menggunakan `dangerouslySetInnerHTML` sebagai shortcut.
 13. Setiap logic/state baru wajib memiliki unit/component test, dan setiap FE wajib memiliki mandatory Playwright journey. Mock E2E tidak menggantikan real HTTPS integration journey.
 14. Jangan mengubah repository `api-lms-v2` dari pekerjaan frontend kecuali user memberikan scope baru secara eksplisit.
+
+15. Istilah bisnis **Mentee = Student** dan **Mentor = Teacher**; Personal Mentor bukan role baru, melainkan assignment Admin melalui **Assign Matrix**. Matrix mengacak Student per Class+Program, memberi `floor(N/M)` kepada tiap Teacher eligible, lalu seluruh remainder `N mod M` kepada Lead Program. Logbook hanya dapat direview Personal Mentor aktif untuk Student yang terhubung.
+
+Keputusan Assign Matrix dan pair-scope Logbook diklarifikasi setelah FE02/FE06/FE07 UI-first. Fitur dan contract-nya belum tersedia. Rincian serta gap FE/backend ada di [domain relationship](DOMAIN_RELATIONSHIP_MENTEE_MENTOR_CLASS.md); jangan membaca hasil checkpoint sebelumnya sebagai acceptance fitur baru ini.
 
 ## 3. Implementasi yang sudah tersedia
 
@@ -113,7 +119,8 @@ Angka terbaru setelah FE08 adalah **148 Vitest**, **31 Playwright Chromium**, **
 - Missing attendance record tetap `UNKNOWN`, tidak otomatis menjadi `ABSENT`.
 - Rekap bulanan berasal dari typed projection, bukan dihitung ulang dari UI cards.
 - Review izin dan SP hanya muncul pada Teacher surface; izin pending tidak otomatis approved dan SP tetap Class-local.
-- Logbook mendukung periode fleksibel, entry/revision/feedback, Teacher review inbox, serta read-only mentor/group history.
+- Logbook mendukung periode fleksibel, entry/revision/feedback, review inbox, serta read-only mentor/group history; production wajib membatasi review ke Personal Mentor aktif.
+- Review production harus terbatas kepada Personal Mentor aktif yang ditugaskan ke Student; role Teacher Class saja tidak cukup. Fixture FE06 belum membuktikan backend enforcement ini.
 - Detail keputusan ada di [FE06 checkpoint](checkpoints/FE06.md).
 
 ### FE07 — Admin, Reporting, Jobs, dan Cutover
@@ -122,6 +129,7 @@ Angka terbaru setelah FE08 adalah **148 Vitest**, **31 Playwright Chromium**, **
 - Invitation shell memakai React Hook Form + Zod; identity-owner, last-admin, version, idempotency, dan receipt tetap backend authority.
 - Migrations memisahkan code/data/ownership readiness, writer/fence/owner epoch, serta typed preflight, backup, mapping, reconciliation, quarantine, rehearsal, recovery, pilot, wave, dan approval evidence.
 - `CLASS_MOVED`, maintenance/read-only, unknown/pending/blocked state, dan no-browser-control-plane guidance eksplisit.
+- Kebutuhan baru setelah FE07: sidebar Admin **Assign Matrix**, Program roster/Lead, random quota preview/apply, dan assignment history belum dibuat serta menunggu M05 contract extension.
 - Automated axe scan menjaga serious/critical WCAG findings tetap nol pada Login dan Admin dependency surface; manual screen-reader/cross-browser matrix tetap release gate FE08.
 
 ### FE08 — Public UI, Polish, Cleanup, dan Release Gate
@@ -211,7 +219,8 @@ Login/session
       → review izin dan SP sesuai capability
   → Logbook
       → pilih periode/entry Student
-      → beri feedback atau minta revisi/accept setelah M12 tersedia
+      → review hanya jika Student tersebut adalah Personal Mentee aktifnya
+      → beri feedback atau minta revisi/accept setelah M05/M12 tersedia
       → baca histori mentor/group
   → Kredensial/Progress sesuai capability
 ```
@@ -279,7 +288,7 @@ Urutan release yang nantinya wajib dibuktikan melalui backend nyata dan HTTPS:
 3. Teacher membuat/publish Activity → Student membuka dan submit → Teacher grade/release.
 4. Completion evidence → outcome → transcript → certificate sesuai policy.
 5. Meeting → attendance → izin/review → SP/correction bila berlaku.
-6. Logbook draft → submit → revision-required atau accepted.
+6. Student mengisi Logbook → Personal Mentor aktif yang ditugaskan mereview; Teacher non-pasangan ditolak.
 7. Tab lama/stale saat fence atau migration menerima read-only/`CLASS_MOVED` dan safe retry, bukan silent data loss.
 
 ## 5. Backend blocker yang masih aktif
@@ -287,15 +296,15 @@ Urutan release yang nantinya wajib dibuktikan melalui backend nyata dan HTTPS:
 | FE | Dependency utama yang belum tersedia |
 |---|---|
 | FE01 | Identity-owner redirect, opaque one-time code exchange, CSRF refresh/new-tab, actor profile, `/me/classes` + capability |
-| FE02 | Class listing/read model, participant reads/search/history, identity search, bulk preview, strict version conflict, browser-safe CSRF |
+| FE02 | Class listing/read model, participant reads/search/history, identity search, bulk preview, strict version conflict, browser-safe CSRF; Program/Lead roster untuk Assign Matrix perlu extension M05 |
 | FE03 | M06–M07 section/activity revision, private file intent/transfer/scan/access, CSRF dan receipt |
 | FE04 | M08–M09/M13 submission, deadline, rubric/grade/release, import/job semantics dan durable receipt |
 | FE05 | M07/M09/M10 completion evidence/policy, transcript release, credential lifecycle/download/public lookup |
-| FE06 | M06/M11/M12 meeting/attendance correction, private proof, permit/SP, logbook period/entry/review, mentor/group history |
-| FE07 | M13–M18 admin/reporting/audit/job/migration/cutover read models dan commands |
+| FE06 | M05 active Personal Mentor projection + M06/M11/M12 meeting/attendance correction, private proof, permit/SP, logbook period/entry/review dengan pair-scope, mentor/group history |
+| FE07 | M05 Assign Matrix Program/Lead, random quota preview/apply/history + M13–M18 admin/reporting/audit/job/migration/cutover read models dan commands |
 | FE08 | Identity + selected domain HTTPS journey, edge TLS/HSTS, production observability, manual screen-reader matrix, security/deployment approval |
 
-Sebelum integrasi, re-read status dan OpenAPI backend terbaru. Backend commit yang dicatat pada inspeksi checkpoint adalah `52cbc88`, tetapi jangan menganggapnya masih current tanpa verifikasi.
+Sebelum integrasi, re-read status dan OpenAPI backend terbaru. Backend commit lokal yang diperiksa pada 26 Oktober adalah `2cbbcbf`, tetapi jangan menganggap remote atau deployed source masih sama tanpa verifikasi.
 
 ## 6. Preview development
 
@@ -333,7 +342,7 @@ Preview tidak membuat session, tidak mengaktifkan mutation, dan tidak mengubah k
 
 ## 7. Quality gate terakhir
 
-Pada FE08 working tree di atas baseline `91558db`:
+Pada FE08 checkpoint `1a5e536` di atas baseline `91558db`:
 
 ```text
 npm run check     PASS
@@ -366,12 +375,13 @@ git diff --check
 
 ### Jika melanjutkan UI-first
 
-FE08 release-hardening lokal sudah selesai `6/8` dan siap direview/commit. Langkah berikutnya:
+FE08 local release-hardening committed dan selesai `6/8`; roadmap UI-first FE00–FE08 sudah tertutup. Gunakan [rencana kerja Hermes](NEXT_WORK_PLAN_HERMES.md). Langkah berikutnya:
 
-1. Review diff dan hasil QA FE08; commit hanya setelah diminta/disetujui user.
-2. Jangan membuka checkpoint UI-first baru hanya untuk mengejar progress. Roadmap frontend lokal FE00–FE08 sudah tertutup; prioritas berikutnya adalah integrasi berbasis contract nyata.
-3. Jangan mengubah FE01–FE08 menjadi `COMPLETED`: mandatory HTTPS journey, manual assistive-technology checks, deployment/monitoring, dan approval terkait masih terbuka.
-4. Jangan mengaktifkan identity/domain/admin command, menebak endpoint/payload, atau menampilkan health/success state yang tidak authoritative.
+1. Audit ulang kedua checkout, OpenAPI, generated checksum, backend evidence, dan deployment/test environment; status dokumen lama bukan bukti remote saat ini.
+2. Buat integration readiness matrix FE01–FE08. Mulai dengan FE01-T13 hanya jika identity owner, CSRF refresh, actor/workspace projection, dan HTTPS journey tersedia.
+3. Jangan membuka FE09 UI-first hanya untuk mengejar progress. Perubahan visual boleh masuk sebagai slice terpisah selama tetap presentation-only dan diuji.
+4. Jangan mengubah FE01–FE08 menjadi `COMPLETED` sebelum real journeys dan final release gates terkait lulus.
+5. Jangan mengaktifkan command, menebak endpoint/payload, atau menampilkan health/success state yang tidak authoritative.
 
 ### Jika backend sudah siap
 
@@ -403,13 +413,16 @@ Pertahankan fixture, empty, denial, negative, accessibility, dan production fail
 
 ```text
 Kerjakan dari repository lms-v2 branch fe-v3. Baca docs/OPENCODE_HANDOFF.md,
-docs/FRONTEND_IMPLEMENTATION_PLAN.md, docs/IMPLEMENTATION_STATUS.md, dan checkpoint
-aktif sebelum bertindak. Posisi terakhir adalah baseline 91558db dengan FE08 release
-hardening di working tree: FE00 selesai, FE01–FE08 berada pada posisi BLOCKED_BACKEND,
-dan FE08 terverifikasi lokal 6/8 tetapi belum dikomit.
+docs/FRONTEND_IMPLEMENTATION_PLAN.md, docs/IMPLEMENTATION_STATUS.md,
+docs/NEXT_WORK_PLAN_HERMES.md, dan checkpoint aktif sebelum bertindak. FE08 sudah
+committed pada 1a5e536 dan local gate tercatat 6/8; FE01–FE08 tetap BLOCKED_BACKEND
+hingga mandatory real journey/release gate lulus. Mulai dengan audit remote/source,
+OpenAPI checksum, backend evidence, serta readiness matrix; jangan menganggap status
+backend atau contract lama tetap aktual.
 Pertahankan capability-based authorization, assigned-only enrollment, production
 fail-closed, no browser token, no invented endpoint/mutation, serta mandatory unit dan
-Playwright tests. Review/commit FE08 bila diminta; integrasikan checkpoint lama hanya
-berdasarkan OpenAPI/backend terbaru dan jangan menyebut release complete tanpa journey
-HTTPS, manual screen-reader matrix, deployment/monitoring, dan approval evidence.
+Playwright tests. Lakukan satu checkpoint integration per vertical slice dari contract
+canonical terbaru. Revisi visual presentation-only boleh dikerjakan terpisah. Jangan
+menyebut release complete tanpa journey HTTPS, manual screen-reader matrix,
+deployment/monitoring, dan approval evidence.
 ```

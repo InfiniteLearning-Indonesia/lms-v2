@@ -7,7 +7,7 @@
 **Status:** `BLOCKED_BACKEND` — FE00 selesai; FE01–FE08 local/frontend slice siap, mandatory backend/HTTPS/release journey tetap diblokir
 **Backend target:** `api-lms-v2`, branch `be-v3`
 
-Dokumen ini adalah rencana canonical implementasi frontend LMS v3. Keputusan domain dan keamanan tetap mengikuti [ImplementationPlan.MD](../../ImplementationPlan.MD), sedangkan kesiapan backend aktual mengikuti [dashboard backend](../../api-lms-v2/docs/IMPLEMENTATION_STATUS.md). Status pekerjaan frontend dicatat di [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
+Dokumen ini adalah rencana canonical implementasi frontend LMS v3. Keputusan domain dan keamanan mengikuti [ImplementationPlan.MD](../../ImplementationPlan.MD) serta klarifikasi bisnis Mentee–Mentor pada [dokumen relasi domain](DOMAIN_RELATIONSHIP_MENTEE_MENTOR_CLASS.md). Kesiapan backend aktual mengikuti [dashboard backend](../../api-lms-v2/docs/IMPLEMENTATION_STATUS.md). Status pekerjaan frontend dicatat di [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 
 ## 1. Tujuan dan keputusan tetap
 
@@ -18,13 +18,15 @@ Keputusan implementasi yang sudah dikunci:
 1. LMS berpusat pada **Class**, bukan Program atau Batch aktif.
 2. Satu user memakai satu workspace kontekstual dan dapat menjadi Pengajar di Class A serta Student di Class B.
 3. UI menentukan menu dan aksi dari capability Class yang dikirim backend, bukan dari global role, specialization, atau switcher yang dipercaya sebagai authorization.
-4. Istilah UI utama adalah **Pengajar/Teacher**. Personal Mentor adalah relasi pembimbing opsional yang berbeda.
+4. Istilah domain UI boleh memakai **Mentee** untuk role teknis `student` dan **Mentor** untuk role teknis `teacher`. Personal Mentor adalah assignment pembimbing, bukan role baru.
 5. Branding Infinite Learning dipertahankan; information architecture, layout, flow, dan komponen kerja dibangun ulang.
 6. Bahasa rilis pertama adalah Bahasa Indonesia. Seluruh copy memakai message catalog agar locale lain dapat ditambahkan tanpa membongkar komponen.
 7. Browser hanya memanggil API v3 melalui same-origin proxy `/api/v3/*`.
 8. Tidak ada auth token di localStorage, sessionStorage, URL, atau Authorization header.
 9. Pengembangan bersifat contract-first menggunakan OpenAPI, generated types, typed mock fixtures, dan MSW.
 10. M04–M18 masuk cakupan frontend. Fitur opsional M19 seperti quiz engine, SCORM/LTI/xAPI, dan advanced analytics ditunda.
+
+Klarifikasi bisnis 26 Oktober 2026: satu Class/Batch dapat memuat beberapa Program track. Track Program menentukan eligibility dan pembagian Personal Mentor melalui Assign Matrix Admin; Program tidak memberi authorization ke resource. Peserta dibagi acak per Class+Program dengan kuota dasar `floor(N/M)` untuk setiap Teacher eligible dan seluruh sisa `N mod M` ditambahkan ke kuota Lead Program. Logbook hanya dapat diakses peserta untuk dirinya dan direview Personal Mentor aktif yang terhubung. Ini adalah tambahan scope setelah FE02/FE06/FE07 UI-first, bukan bukti fitur atau kontrak backend sudah tersedia.
 
 ## 2. Baseline yang akan diganti
 
@@ -61,6 +63,7 @@ Angka baseline adalah bukti kondisi awal, bukan target untuk diperbaiki satu per
 | `/app/profile` | Profil, session, dan keamanan akun |
 | `/app/admin/users` | Provisioning dan administrasi identity |
 | `/app/admin/classes` | Daftar, pencarian, dan pembuatan Class |
+| `/app/admin/assign-matrix` | Assign Matrix Admin untuk pembagian Personal Mentor per Class/Program; menunggu kontrak backend |
 | `/app/admin/reports` | Reporting dan export terotorisasi |
 | `/app/admin/audit` | Audit log terfilter dan terpaginated |
 | `/app/admin/migrations` | Status code/data/ownership dan evidence cutover, read-only |
@@ -73,7 +76,7 @@ Seluruh route berada di bawah `/app/classes/[classId]`. `classId` di URL adalah 
 |---|---|
 | `/` | Overview, lifecycle, announcement, next actions |
 | `/learning` | Section, materi, assignment, availability |
-| `/people` | Enrollment, Teacher/Student, group, personal mentor |
+| `/people` | Enrollment, Teacher/Student, group, dan ringkasan assignment Personal Mentor |
 | `/submissions` | Inbox, revision, receipt, dan review submission |
 | `/gradebook` | Rubric, grade, release, import, AI suggestion |
 | `/progress` | Activity/Class completion dan policy evidence |
@@ -171,12 +174,12 @@ Copy error diterjemahkan dari `code`; response backend tidak boleh menjadi raw H
 | Frontend | Backend handoff wajib |
 |---|---|
 | FE01 | Browser identity bridge, actor/profile, CSRF refresh, rotate/logout/revoke |
-| FE02 | `/me/classes`, Class read/list/create/edit/lifecycle, participant list/search/commands, capabilities/version |
+| FE02 | `/me/classes`, Class read/list/create/edit/lifecycle, participant list/search/commands, capabilities/version; Program/Lead eligibility untuk Assign Matrix perlu contract extension |
 | FE03 | Section/activity revision, availability reason, file intent/upload/scan/access |
 | FE04 | Submission draft/revision/receipt, grading/rubric/release, import preview/commit, AI jobs |
 | FE05 | Completion evidence/policy, transcript snapshot, credential issue/revoke/verify |
-| FE06 | Meeting/attendance, permission evidence/review, SP case, logbook revision/review, mentor/group history |
-| FE07 | Identity/invitation admin, paginated reports/audit, jobs, migration code/data/ownership status, Class moved/read-only semantics |
+| FE06 | Meeting/attendance, permission evidence/review, SP case, logbook revision/review, mentor/group history; logbook reviewer dibatasi ke Personal Mentor aktif |
+| FE07 | Identity/invitation admin, Assign Matrix Admin, paginated reports/audit, jobs, migration code/data/ownership status, Class moved/read-only semantics |
 
 Snapshot OpenAPI di repo frontend wajib menyimpan backend commit dan checksum. Generated type harus reproducible. Fixture dan MSW handler divalidasi terhadap snapshot yang sama. Status `MOCK_ONLY` tidak boleh dipromosikan menjadi `INTEGRATED` tanpa contract test ke binary Go yang sebenarnya.
 
@@ -206,7 +209,7 @@ Implement login/challenge/callback, session bootstrap, rotation/logout, actor pr
 
 Implement Class list/create nama-first, metadata opsional, edit dengan version conflict, publish/close/reopen/archive, Add Teacher/Student, suspend/reactivate/end, participant history, dan bulk preview setelah kontrak tersedia.
 
-UI-first implementation dan backend dependency yang dibekukan dicatat pada [checkpoint FE02](checkpoints/FE02.md). Fixture hanya digunakan dalam development preview; production menampilkan dependency state dan final mutation tetap disabled sampai integration gate tersedia.
+UI-first implementation dan backend dependency yang dibekukan dicatat pada [checkpoint FE02](checkpoints/FE02.md). Klarifikasi Assign Matrix dan Program eligibility dicatat sebagai kebutuhan baru setelah FE02 dan tidak termasuk deliverable FE02 yang telah diuji. Fixture hanya digunakan dalam development preview; production menampilkan dependency state dan final mutation tetap disabled sampai integration gate tersedia.
 
 Enrollment v3 tetap assigned-only: Admin menambahkan Teacher atau Student, sedangkan Teacher hanya menambahkan Student bila contextual capability participant management mengizinkan. Student tidak self-enroll; tidak ada katalog Class global, enroll key, atau aksi join di frontend. Pencarian pada Workspace hanya memfilter Class actor-scoped dari `/me/classes` dan tidak mengubah authorization maupun logic identity owner.
 
@@ -234,19 +237,21 @@ UI-first implementation, backend dependency, stop condition, dan mandatory test 
 
 Implement Class meeting calendar, bulk attendance, private permission evidence, approval/rejection, disciplinary case/SP, configurable logbook period, draft/revision/review, group, dan personal mentor history.
 
-UI-first scope, capability boundary, contract handoff, mandatory test, dan stop condition dibekukan pada [checkpoint FE06](checkpoints/FE06.md). Dua route yang sudah ada dipertahankan agar navigasi tidak membengkak: Attendance mengelompokkan meeting/kehadiran/izin/SP, sedangkan Logbook mengelompokkan period/entry/review/mentor-group history. Production tetap fail closed sampai M11–M12 tersedia.
+UI-first scope, capability boundary, contract handoff, mandatory test, dan stop condition dibekukan pada [checkpoint FE06](checkpoints/FE06.md). Dua route yang sudah ada dipertahankan agar navigasi tidak membengkak: Attendance mengelompokkan meeting/kehadiran/izin/SP, sedangkan Logbook mengelompokkan period/entry/review/mentor-group history. Klarifikasi bisnis setelah FE06 membatasi review Logbook kepada pasangan Student–Personal Mentor aktif; FE06 fixture belum membuktikan integrasi atau authorization tersebut. Production tetap fail closed sampai M05 Program/assignment projection dan M11–M12 logbook contract tersedia.
 
 ### FE07 — Admin dan cutover
 
 Implement user/invitation administration, audit, export/report, async job center, migration evidence dashboard, ownership state, maintenance/read-only window, `CLASS_MOVED`, dan safe retry guidance.
 
-Scope UI-first, baseline flow, contract handoff, capability boundary, mandatory test, hasil implementasi, dan stop condition dicatat pada [checkpoint FE07](checkpoints/FE07.md). Empat route Admin yang sudah ada dipertahankan; job status tampil kontekstual pada Reports/Migrations. Slice UI-first terverifikasi `6/8`, sementara production tetap fail closed dan status `BLOCKED_BACKEND` sampai M04/M13–M18 serta real HTTPS/ops journey tersedia.
+Scope UI-first, baseline flow, contract handoff, capability boundary, mandatory test, hasil implementasi, dan stop condition dicatat pada [checkpoint FE07](checkpoints/FE07.md). Empat route Admin awal tetap menjadi hasil historis. Assign Matrix adalah tambahan kebutuhan produk sesudah FE07; route/sidebar, Program roster, preview, dan apply belum dibuat. Slice UI-first terverifikasi `6/8`, sementara production tetap fail closed dan status `BLOCKED_BACKEND` sampai M04/M13–M18 serta real HTTPS/ops journey tersedia.
 
 ### FE08 — Penyelesaian
 
 Rombak landing/status, selesaikan responsive/accessibility/performance/security headers, jalankan production smoke, hapus komponen dan konfigurasi API legacy dari branch `fe-v3`, lalu buat release evidence.
 
 Scope, safe cleanup, browser matrix, performance/security baseline, release blocker, dan mandatory test dibekukan pada [checkpoint FE08](checkpoints/FE08.md). Cleanup tidak mencakup penghapusan archive migration/reference tanpa approval final; production smoke dan release gate tetap external-blocked.
+
+Roadmap UI-first FE00–FE08 telah memiliki checkpoint. Urutan audit kesiapan dan integration journey setelah FE08 dicatat pada [rencana kerja Hermes](NEXT_WORK_PLAN_HERMES.md); dokumen itu bukan FE09 dan tidak mengubah kontrak produk.
 
 ## 7. Aturan eksekusi dan tracking
 
@@ -294,7 +299,7 @@ Journey release wajib:
 3. Teacher publish activity → Student submit → Teacher grade/release.
 4. Completion → transcript/certificate sesuai policy.
 5. Meeting attendance → permission review/SP bila berlaku.
-6. Logbook draft→submit→revision-required/accepted.
+6. Student mengisi Logbook miliknya → Personal Mentor aktif yang terhubung mereview/revisi; Teacher non-pasangan ditolak.
 7. Old/stale tab saat fence menerima read-only/`CLASS_MOVED` dan safe retry, bukan silent data loss.
 
 Frontend baru siap cutover hanya bila mock production-disabled, tidak ada panggilan legacy, browser identity bridge lulus, seluruh selected Class workflow terintegrasi dengan Go, dan M17 readiness mempunyai evidence nyata.

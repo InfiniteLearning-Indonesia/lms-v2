@@ -1,12 +1,12 @@
 # LMS v3 Frontend — Implementation Status
 
-**Diperbarui:** 21 September 2026
+**Diperbarui:** 26 Oktober 2026
 **Branch:** `fe-v3`  
-**Frontend baseline FE08:** `91558db` (`checkpoint(fe07): add admin operations UI shell`)
-**Backend commit saat inspeksi:** `52cbc88`  
+**Frontend baseline FE08:** `1a5e536` (`checkpoint(fe08): finalization between frontend and fixture`)
+**Backend commit saat inspeksi lokal:** `2cbbcbf` (`be-v3`; verifikasi remote terbaru tetap perlu dilakukan di Hermes)
 **Status keseluruhan:** `FE08_BLOCKED_BACKEND / FE07_BLOCKED_BACKEND / FE06_BLOCKED_BACKEND / FE05_BLOCKED_BACKEND / FE04_BLOCKED_BACKEND / FE03_BLOCKED_BACKEND / FE02_BLOCKED_BACKEND / FE01_BLOCKED_BACKEND`
 
-[Master plan](FRONTEND_IMPLEMENTATION_PLAN.md) · [Brief aktif FE08](checkpoints/FE08.md) · [FE07](checkpoints/FE07.md) · [FE06](checkpoints/FE06.md) · [FE05](checkpoints/FE05.md) · [FE04](checkpoints/FE04.md) · [FE03](checkpoints/FE03.md) · [FE02](checkpoints/FE02.md) · [FE01](checkpoints/FE01.md) · [Backend status](../../api-lms-v2/docs/IMPLEMENTATION_STATUS.md)
+[Master plan](FRONTEND_IMPLEMENTATION_PLAN.md) · [Rencana kerja Hermes](NEXT_WORK_PLAN_HERMES.md) · [Relasi Mentee–Mentor–Class](DOMAIN_RELATIONSHIP_MENTEE_MENTOR_CLASS.md) · [Brief FE08](checkpoints/FE08.md) · [FE07](checkpoints/FE07.md) · [FE06](checkpoints/FE06.md) · [FE05](checkpoints/FE05.md) · [FE04](checkpoints/FE04.md) · [FE03](checkpoints/FE03.md) · [FE02](checkpoints/FE02.md) · [FE01](checkpoints/FE01.md) · [Backend status](../../api-lms-v2/docs/IMPLEMENTATION_STATUS.md)
 
 ## 1. Ringkasan
 
@@ -26,7 +26,9 @@ FE07 UI-first slice sudah siap `6/8`: Admin Users, Reports/private export shell,
 
 FE08 release-hardening lokal sudah siap `6/8`: Landing dan Status bersifat server-rendered, responsif, terlokalisasi, serta jujur membedakan public UI yang tersedia dari identity/backend/HTTPS journey yang belum siap. Root 404, skip link, metadata, theme interaction 44 px, security-header baseline, production route budget, bundle scan, axe, full Chromium regression, dan Firefox/WebKit public smoke sudah lulus. Komponen aktif yang mati dibersihkan dan lint kembali mencakup theme source; archive `legacy/` tetap dipertahankan sebagai migration reference. D07 real production integration dan D08 manual screen-reader/deployment/security/monitoring approval tetap diblokir backend/external.
 
-Current next action: review dan commit source FE08 bila disetujui; sesudah itu hentikan perluasan UI-first dan prioritaskan integrasi per checkpoint ketika kontrak backend serta deployment HTTPS tersedia. Jangan mengubah FE01–FE08 menjadi `COMPLETED` hanya dari local fixture/test.
+Current next action: jalankan integration readiness audit lintas repository sesuai [rencana kerja Hermes](NEXT_WORK_PLAN_HERMES.md). FE08 sudah committed pada `1a5e536`; jangan membuka FE09 UI-first tanpa scope produk baru. Mulai FE01-T13 hanya bila identity owner bridge, CSRF refresh, actor/workspace projection, dan environment HTTPS nyata tersedia.
+
+**Klarifikasi domain baru — 26 Oktober 2026:** Mentee = Student dan Mentor = Teacher; Personal Mentor adalah assignment Admin lewat Assign Matrix, dibagi acak per Class+Program dengan sisa kuota ke Lead Program. Logbook review hanya untuk pasangan Personal Mentor–Mentee aktif. Ini belum ada dalam FE02/FE06/FE07 UI-first yang tercatat: Assign Matrix belum memiliki route/UI/contract; FE06 fixture bukan bukti pair-scope enforcement. M05 backend lokal hanya membuktikan assignment dasar Student–Teacher dalam Class dan history pada synthetic slice, bukan Program/Lead matrix; M12/real authorization juga belum membuktikan batas review pasangan. Lihat [domain relationship](DOMAIN_RELATIONSHIP_MENTEE_MENTOR_CLASS.md) dan [rencana Hermes](NEXT_WORK_PLAN_HERMES.md) sebelum integrasi.
 
 **Brief testing development berikutnya:** setiap logic/state baru wajib membawa unit/component test pada checkpoint yang sama. Setiap FE juga wajib memiliki mandatory journey Playwright; unit test dan mock E2E tidak menggantikan journey HTTPS terhadap backend nyata. FE01-T13 adalah integration journey yang masih diblokir backend, bukan unit test yang belum ditulis.
 
@@ -103,12 +105,12 @@ Run FE00 dan partial QA FE01–FE08 telah dicatat; belum ada deployment atau int
 
 | Field | Nilai |
 |---|---|
-| Latest FE checkpoint | FE08 `BLOCKED_BACKEND 6/8` (working tree; commit pending) |
+| Latest FE checkpoint | FE08 `BLOCKED_BACKEND 6/8` (committed `1a5e536`; worktree bersih saat inspeksi 26 Oktober) |
 | Latest lint | PASS — `npm run lint` |
 | Latest typecheck | PASS — `npm run typecheck` |
 | Latest build | PASS — `npm run build` |
 | Latest unit/component test | PASS — 148 tests |
-| Latest E2E/contract test | PASS — contract check + 31 Chromium + 1 Firefox + 1 WebKit journey; axe serious/critical nol; FE01-T13 sampai FE07-T14 serta FE08-T10 real journey blocked |
+| Latest E2E/contract test | FE08 checkpoint evidence: contract check + 31 Chromium + 1 Firefox + 1 WebKit journey; axe serious/critical nol. Hasil ini bertanggal FE08; ulangi pada source/contract/environment integrasi terbaru. FE01-T13 sampai FE07-T14 dan FE08-T10 real journey belum dibuktikan |
 | Latest locked install/assets | PASS — `npm ci`; 4 font/license checksums; `next-intl@4.13.4` |
 | Deployment | `NOT_DEPLOYED` |
 | Migration/cutover | `NOT_EXECUTED`; legacy source dipindahkan ke `legacy/` dan tidak menjadi route v3 |
