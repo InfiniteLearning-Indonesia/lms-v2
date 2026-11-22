@@ -32,11 +32,15 @@ describe("FE01 temporary login boundary", () => {
     expect(screen.getByLabelText("Email")).toBeDisabled();
     expect(screen.getByLabelText("Password")).toBeDisabled();
     const button = screen.getByRole("button", { name: "Lanjutkan ke Login Aman" });
+    const googleButton = screen.getByRole("button", { name: "Masuk dengan Google" });
     expect(button).toBeDisabled();
+    expect(googleButton).toBeDisabled();
     expect(button).toHaveAttribute("aria-describedby", "login-integration-note");
-    expect(screen.getByText("Login sedang menunggu integrasi identity owner")).toBeInTheDocument();
+    expect(googleButton).toHaveAttribute("aria-describedby", "login-integration-note");
+    expect(screen.getByRole("heading", { name: "Login belum tersedia" })).toBeInTheDocument();
 
     fireEvent.click(button);
+    fireEvent.click(googleButton);
     fireEvent.submit(button.closest("form")!);
     await Promise.resolve();
 
@@ -49,6 +53,7 @@ describe("FE01 temporary login boundary", () => {
     const email = screen.getByLabelText("Email");
     const password = screen.getByLabelText("Password");
     const loginButton = screen.getByRole("button", { name: "Lanjutkan ke Login Aman" });
+    const googleButton = screen.getByRole("button", { name: "Masuk dengan Google" });
     const serviceStatus = screen.getByRole("link", { name: "Cek Status Layanan LMS" });
     const visited: Element[] = [];
 
@@ -61,5 +66,6 @@ describe("FE01 temporary login boundary", () => {
     expect(visited).not.toContain(email);
     expect(visited).not.toContain(password);
     expect(visited).not.toContain(loginButton);
+    expect(visited).not.toContain(googleButton);
   });
 });

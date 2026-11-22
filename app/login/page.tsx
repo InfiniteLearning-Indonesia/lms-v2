@@ -58,50 +58,67 @@ export default function LoginPage() {
               <Image src="/logo-white.png" alt="Infinite Learning" width={180} height={32} className="hidden h-7 w-auto dark:block" priority />
             </div>
             <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">{t("title")}</h1>
-            <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{t("intro")}</p>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{t("intro")}</p>
           </div>
 
           <aside
             id="login-integration-note"
             aria-labelledby="login-integration-title"
-            className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4"
+            className="mb-5 flex gap-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3.5"
           >
-            <AlertCircle className="mb-2 size-5 text-amber-600" aria-hidden="true" />
-            <h2 id="login-integration-title" className="font-heading text-sm font-semibold">
-              {t("integrationTitle")}
-            </h2>
-            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{t("integrationBody")}</p>
+            <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden="true" />
+            <div>
+              <h2 id="login-integration-title" className="font-heading text-sm font-semibold">
+                {t("integrationTitle")}
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{t("integrationBody")}</p>
+            </div>
           </aside>
 
-          <form className="space-y-3">
+          <form aria-label={t("passwordMethod")} className="space-y-3">
             <div className="space-y-1.5">
               <label htmlFor="email" className="text-xs font-semibold text-foreground">{t("email")}</label>
               <div className="relative">
-                <Mail className="absolute left-3 top-3 size-4 text-muted-foreground" aria-hidden="true" />
-                <Input id="email" name="email" type="email" disabled placeholder={t("emailPlaceholder")} className="h-10 pl-9 text-xs" aria-describedby="credentials-note" />
+                <Mail className="absolute left-3 top-3.5 size-4 text-muted-foreground" aria-hidden="true" />
+                <Input id="email" name="email" type="email" autoComplete="username" disabled placeholder={t("emailPlaceholder")} className="h-11 pl-9 text-sm" aria-describedby="login-integration-note" />
               </div>
             </div>
 
             <div className="space-y-1.5">
               <label htmlFor="password" className="text-xs font-semibold text-foreground">{t("password")}</label>
               <div className="relative">
-                <Lock className="absolute left-3 top-3 size-4 text-muted-foreground" aria-hidden="true" />
-                <Input id="password" name="password" type="password" disabled placeholder={t("passwordPlaceholder")} className="h-10 pl-9 text-xs" aria-describedby="credentials-note" />
+                <Lock className="absolute left-3 top-3.5 size-4 text-muted-foreground" aria-hidden="true" />
+                <Input id="password" name="password" type="password" autoComplete="current-password" disabled className="h-11 pl-9 text-sm" aria-describedby="login-integration-note" />
               </div>
             </div>
-
-            <p id="credentials-note" className="text-[11px] leading-relaxed text-muted-foreground">{t("credentialsManaged")}</p>
 
             <Button
               type="submit"
               disabled
               aria-describedby="login-integration-note"
-              className="mt-2 h-10 w-full bg-brand-purple font-heading text-xs font-bold text-white shadow-sm hover:bg-brand-purple-hover"
+              className="mt-1 h-11 w-full bg-brand-purple font-heading text-sm font-bold text-white shadow-sm hover:bg-brand-purple-hover"
             >
               <KeyRound className="size-4" aria-hidden="true" />
               {t("continue")}
             </Button>
           </form>
+
+          <div className="my-4 flex items-center gap-3 text-xs text-muted-foreground">
+            <span aria-hidden="true" className="h-px flex-1 bg-border" />
+            {t("or")}
+            <span aria-hidden="true" className="h-px flex-1 bg-border" />
+          </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            disabled
+            aria-describedby="login-integration-note"
+            className="h-11 w-full gap-2.5 font-heading text-sm font-semibold disabled:text-muted-foreground disabled:opacity-100"
+          >
+            <Image src="/google-g.png" alt="" width={18} height={18} className="size-[18px] object-contain" unoptimized />
+            {t("continueWithGoogle")}
+          </Button>
 
           {previewEnabled ? (
             <div className="mt-3 rounded-xl border border-dashed border-brand-purple/30 p-3 text-center">
