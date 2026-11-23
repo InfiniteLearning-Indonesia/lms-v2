@@ -48,7 +48,7 @@ Visual revision dapat dilakukan tanpa menunggu backend jika tetap presentation-o
 - Copy yang memperjelas kondisi yang sudah ada tanpa mengubah status/domain semantics.
 - Keyboard/focus/contrast/touch-target/accessibility improvement.
 - Reorganisasi komponen selama route ownership, resource identity, data, authority, dan aksi pengguna tetap sama.
-- Animasi landing dan login sudah diterapkan, termasuk saat pengguna masuk dari landing. Setelah ditinjau, mulai uji coba animasi dashboard pada panel detail Activity di Pembelajaran. [Animasi landing dan login](FRONTEND_IMPLEMENTATION_PLAN.md#44-animasi-landing-dan-login) · [Standar animasi dashboard](FRONTEND_IMPLEMENTATION_PLAN.md#45-animasi-dashboard).
+- Animasi landing dan login sudah diterapkan. Di dashboard, konten utama memudar keluar lalu masuk saat rute tujuan siap. [Animasi landing dan login](FRONTEND_IMPLEMENTATION_PLAN.md#44-animasi-landing-dan-login) · [Standar animasi dashboard](FRONTEND_IMPLEMENTATION_PLAN.md#45-animasi-dashboard).
 
 ### Perlu audit contract/product lebih dulu
 

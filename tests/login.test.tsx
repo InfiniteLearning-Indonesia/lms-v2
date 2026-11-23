@@ -31,7 +31,7 @@ describe("FE01 temporary login boundary", () => {
 
     expect(screen.getByLabelText("Email")).toBeDisabled();
     expect(screen.getByLabelText("Password")).toBeDisabled();
-    const button = screen.getByRole("button", { name: "Masuk", exact: true });
+    const button = screen.getByRole("button", { name: /^Masuk$/ });
     const googleButton = screen.getByRole("button", { name: "Masuk dengan Google" });
     expect(button).toBeDisabled();
     expect(googleButton).toBeDisabled();
@@ -52,7 +52,7 @@ describe("FE01 temporary login boundary", () => {
     renderLogin();
     const email = screen.getByLabelText("Email");
     const password = screen.getByLabelText("Password");
-    const loginButton = screen.getByRole("button", { name: "Masuk", exact: true });
+    const loginButton = screen.getByRole("button", { name: /^Masuk$/ });
     const googleButton = screen.getByRole("button", { name: "Masuk dengan Google" });
     const serviceStatus = screen.getByRole("link", { name: "Cek Status Layanan LMS" });
     const visited: Element[] = [];

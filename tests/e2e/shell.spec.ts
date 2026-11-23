@@ -15,7 +15,7 @@ test("landing and login play their entrance on load and navigation", async ({ pa
       if (!(event.target instanceof HTMLElement) || !event.animationName.includes("page-enter")) return;
       const heading = event.target.querySelector("h1")?.textContent?.trim();
       if (heading) {
-        void (window as Window & { recordPageEntrance: (title: string) => Promise<number> }).recordPageEntrance(heading);
+        void (window as Window & { recordPageEntrance?: (title: string) => Promise<number> }).recordPageEntrance?.(heading);
       }
     });
   });
@@ -41,7 +41,7 @@ test("both public pages skip the entrance with reduced motion", async ({ page })
     const heading = page.getByRole("heading", { name: title, exact: true });
     await expect(heading).toBeVisible();
     const hasAnimatedAncestor = await heading.evaluate((element) => {
-      for (let ancestor: HTMLElement | null = element; ancestor; ancestor = ancestor.parentElement) {
+      for (let ancestor: Element | null = element; ancestor; ancestor = ancestor.parentElement) {
         if (getComputedStyle(ancestor).animationName.includes("page-enter")) return true;
       }
       return false;

@@ -67,7 +67,67 @@ test("mobile Class navigation returns to Workspace without a Class search", asyn
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
+async function recordWorkspaceFades(page: Page) {
+  const fades: string[] = [];
+  await page.exposeFunction("recordWorkspaceFade", (name: string) => { fades.push(name); });
+  await page.addInitScript(() => {
+    document.addEventListener("animationstart", (event) => {
+      if (event.animationName.startsWith("workspace-fade-")) {
+        void (window as Window & { recordWorkspaceFade?: (name: string) => Promise<void> })
+          .recordWorkspaceFade?.(event.animationName);
+      }
+    });
+  });
+  return fades;
+}
+
+test("workspace waits for the destination before fading out and in", async ({ page }) => {
+  const fades = await recordWorkspaceFades(page);
+  await mockSession(page);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto(`/app/classes/${classId}`);
+
+  let releaseRoute = () => {};
+  const routeReady = new Promise<void>((resolve) => { releaseRoute = resolve; });
+  await page.route(`**/app/classes/${classId}/learning?*`, async (route) => {
+    await routeReady;
+    await route.continue();
+  });
+  const learning = page.getByRole("link", { name: "Buka Pembelajaran", exact: true });
+  const routeRequested = page.waitForRequest((request) => new URL(request.url()).pathname === `/app/classes/${classId}/learning`);
+  try {
+    await learning.click();
+    await routeRequested;
+    await expect(page.getByRole("heading", { name: "Product Engineering 2026", exact: true })).toBeVisible();
+    await expect(page).toHaveURL(`/app/classes/${classId}`);
+    expect(fades).toEqual([]);
+  } finally {
+    releaseRoute();
+  }
+
+  await expect(page.getByRole("heading", { name: "Pembelajaran", exact: true })).toBeVisible();
+  const fadeSequence = ["workspace-fade-out", "workspace-fade-in"];
+  await expect.poll(() => fades).toEqual(fadeSequence);
+
+  await page.getByRole("link", { name: "Kembali ke Ringkasan Class" }).click();
+  await expect(page.getByRole("heading", { name: "Product Engineering 2026", exact: true })).toBeVisible();
+  await expect.poll(() => fades).toEqual([...fadeSequence, ...fadeSequence]);
+});
+
+test("workspace navigates normally without browser View Transition support", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(document, "startViewTransition", { value: undefined });
+  });
+  await mockSession(page);
+  await page.goto(`/app/classes/${classId}`);
+
+  await page.getByRole("link", { name: "Buka Pembelajaran", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Pembelajaran", exact: true })).toBeVisible();
+  await expect(page).toHaveURL(`/app/classes/${classId}/learning`);
+});
+
 test("Class overview remains usable on a small phone and in landscape", async ({ page }) => {
+  const fades = await recordWorkspaceFades(page);
   await mockSession(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 375, height: 812 });
@@ -84,6 +144,13 @@ test("Class overview remains usable on a small phone and in landscape", async ({
   await page.setViewportSize({ width: 812, height: 375 });
   await expect(page.getByRole("link", { name: "Buka Pembelajaran", exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.getByRole("link", { name: "Buka Pembelajaran", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Pembelajaran", exact: true })).toBeVisible();
+  const activeFades = await page.evaluate(() =>
+    document.getAnimations().filter((animation) => animation instanceof CSSAnimation && animation.animationName.startsWith("workspace-fade-")).length,
+  );
+  expect(activeFades).toBe(0);
+  expect(fades).toEqual([]);
 });
 
 test("direct Class route fails closed when capability is missing", async ({ page }) => {

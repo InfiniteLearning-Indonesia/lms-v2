@@ -35,6 +35,7 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   distDir: process.env.LMS_NEXT_DIST_DIR || ".next",
   poweredByHeader: false,
+  experimental: { viewTransition: true },
   async headers() {
     return [{
       source: "/(.*)",

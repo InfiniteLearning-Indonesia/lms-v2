@@ -139,7 +139,7 @@ Tidak boleh ada pemanggilan API bisnis langsung dari page atau visual component.
 
 ### 4.4 Animasi landing dan login
 
-Animasi landing, login, dan perpindahan dari landing ke login sudah diterapkan. Tinjau hasilnya sebelum uji coba animasi dashboard.
+Animasi landing, login, dan perpindahan dari landing ke login sudah diterapkan.
 
 | Momen | Rencana |
 |---|---|
@@ -153,14 +153,16 @@ Saat `prefers-reduced-motion` aktif, konten tampil langsung. Tinjau pembukaan la
 
 Gunakan transisi singkat untuk membantu pengguna mengenali perubahan pilihan, panel, atau status. Tampilkan respons kontrol, fokus keyboard, dan informasi penting segera. Simpan efek kilau dan zoom dekoratif untuk kartu program di landing. Jaga posisi baris, kolom, dan kontrol tetap stabil saat pengguna mengisi absensi atau nilai.
 
-| Area | Rencana |
+Perpindahan rute di dashboard mempertahankan halaman lama selama Next.js menyiapkan rute tujuan. Saat tampilan tujuan siap, konten utama lama memudar selama 110 ms, lalu konten baru muncul selama 170 ms. Header dan sidebar mengikuti layout tujuan. Pengecekan sesi dan akses kelas tetap memakai status muat yang sudah ada jika diperlukan. Pembukaan langsung, scroll, filter, dan pemilihan item di dalam halaman berjalan seperti biasa.
+
+| Area | Perilaku |
 |---|---|
-| Pembelajaran | Uji coba dashboard pertama setelah animasi landing dan login ditinjau. Saat pengguna memilih Activity, sorotan pilihan berubah langsung. Hanya panel detail yang baru muncul dengan fade sekitar 120–180 ms. |
+| Pembelajaran | Sorotan pilihan dan panel detail tampil langsung saat pengguna berpindah Activity. |
 | Kehadiran | Gunakan transisi modal yang sudah ada. Label dan warna status merespons langsung saat mentor mengisi absensi. |
-| Logbook | Pertimbangkan fade ringan pada panel detail ketika entri mentee yang dipilih berubah, setelah hasil uji coba Pembelajaran ditinjau. |
+| Logbook | Daftar dan detail entri tampil langsung saat pengguna berpindah pilihan. |
 | Pengumpulan dan Nilai | Tampilkan status dari hasil operasi, seperti **Menyimpan**, **Tersimpan**, atau **Gagal**, tanpa menggeser tabel. |
 
-Gunakan transisi CSS yang ada di komponen bersama. Saat `prefers-reduced-motion` aktif, tampilkan perubahan langsung dan pertahankan akses melalui keyboard serta layar sentuh. Tinjau uji coba di desktop dan mobile, termasuk saat pengguna cepat berpindah Activity, sebelum menerapkan pola yang sama di fitur lain. [Panduan W3C tentang animasi dari interaksi](https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions).
+Transisi memakai integrasi React View Transition dari App Router. Browser tanpa dukungan View Transition dan pengguna yang mengaktifkan `prefers-reduced-motion` berpindah halaman secara langsung. [Panduan Next.js](https://nextjs.org/docs/app/guides/view-transitions) · [Panduan W3C tentang animasi dari interaksi](https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions).
 
 ## 5. Kontrak API frontend
 

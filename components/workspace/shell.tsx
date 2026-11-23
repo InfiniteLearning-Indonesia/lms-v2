@@ -1,10 +1,13 @@
+/// <reference types="react/canary" />
+
 "use client";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ArrowLeft, Beaker, CalendarCheck, ChartNoAxesCombined, ClipboardCheck, DatabaseZap, FileBadge, GraduationCap, Home, Menu, NotebookPen, School, ScrollText, Search, Settings, UserRoundCog, Users, X } from "lucide-react";
-import { useState } from "react";
+import { Suspense, useState, ViewTransition } from "react";
+import { LoadingState } from "@/components/ui-v3/states";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -103,7 +106,15 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
             </div>
           </aside>
         ) : null}
-        <main id="main-content" className={`mx-auto p-4 sm:p-6 lg:p-8 ${focusedLearning ? "max-w-[90rem]" : "max-w-7xl"}`}>{children}</main>
+        <main id="main-content" data-workspace-content className={`mx-auto p-4 sm:p-6 lg:p-8 ${focusedLearning ? "max-w-[90rem]" : "max-w-7xl"}`}>
+          <Suspense fallback={<LoadingState />}>
+            {ViewTransition ? (
+              <ViewTransition key={pathname} default="none" enter="workspace-page" exit="workspace-page">
+                <div>{children}</div>
+              </ViewTransition>
+            ) : children}
+          </Suspense>
+        </main>
       </div>
     </div>
   );
