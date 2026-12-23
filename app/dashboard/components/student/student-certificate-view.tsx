@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import JSZip from "jszip";
+import { replaceTranscriptMentor } from "./transcript-docx-mentor";
 import { toast } from "sonner";
 
 interface GradeData {
@@ -244,7 +245,7 @@ export function StudentCertificateView({ profile }: { profile: any }) {
           </w:tc>
         </w:tr>`;
 
-      let table2Xml = `
+      const table2Xml = `
         <w:tbl xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
           <w:tblPr>
             <w:tblStyle w:val="a0" />
@@ -315,6 +316,9 @@ export function StudentCertificateView({ profile }: { profile: any }) {
         docXml = docXml.replace(tbl2Regex, table2Xml);
       }
 
+      if (subTab === "transcript") {
+        docXml = await replaceTranscriptMentor(zip, docXml, activeGrade.mentor, dateStr);
+      }
       zip.file("word/document.xml", docXml);
       const blob = await zip.generateAsync({ type: "blob" });
       const url = URL.createObjectURL(blob);
@@ -364,6 +368,9 @@ export function StudentCertificateView({ profile }: { profile: any }) {
   }
 
   const activeGrade = gradesData[selectedProgramIndex] || gradesData[0];
+
+  const transcriptSkills = getTranscriptSkills(activeGrade.microItems);
+  const roomyTranscript = transcriptSkills.softSkills.length + transcriptSkills.hardSkills.length <= 10;
 
   const isBlocked = Boolean(subTab === "transcript" ? activeGrade.locked : activeGrade.certificateLocked);
   let blockTitle = "";
@@ -435,7 +442,7 @@ export function StudentCertificateView({ profile }: { profile: any }) {
             #printable-area, #printable-area * {
               font-family: 'Times New Roman', Times, serif !important;
             }
-            /* Keep the form compact without limiting transcript length. */
+            /* Use more of A4 for readability while allowing longer forms to paginate. */
             #printable-area > div > .relative > * {
               margin-block: 0 !important;
             }
@@ -470,6 +477,22 @@ export function StudentCertificateView({ profile }: { profile: any }) {
             }
             #printable-area .text-2xs th {
               line-height: 1.15;
+            }
+            /* Short forms have space for larger cells and a more legible score index. */
+            #printable-area[data-transcript-roomy="true"] > div > .relative > * + * {
+              margin-top: 8px !important;
+            }
+            #printable-area[data-transcript-roomy="true"] td,
+            #printable-area[data-transcript-roomy="true"] th {
+              padding-top: 3px !important;
+              padding-bottom: 3px !important;
+            }
+            #printable-area[data-transcript-roomy="true"] .text-2xs {
+              font-size: 11px;
+              line-height: 1.2;
+            }
+            #printable-area[data-transcript-roomy="true"] .text-2xs th {
+              line-height: 1.2;
             }
             #printable-area > div > .relative > div:last-child {
               padding-top: 6px !important;
@@ -575,7 +598,7 @@ export function StudentCertificateView({ profile }: { profile: any }) {
       </div>
 
       {/* Print Target Wrapper */}
-      <div id="printable-area" className="space-y-6">
+      <div id="printable-area" className="space-y-6" data-transcript-roomy={subTab === "transcript" ? roomyTranscript : undefined}>
         {(() => {
           if (isBlocked) {
             return (
@@ -598,7 +621,7 @@ export function StudentCertificateView({ profile }: { profile: any }) {
             );
           }
 
-          const { softSkills: displaySoftSkills, hardSkills: displayHardSkills } = getTranscriptSkills(activeGrade.microItems);
+          const { softSkills: displaySoftSkills, hardSkills: displayHardSkills } = transcriptSkills;
 
           return subTab === "transcript" ? (
             /* ── VIEW FORM INITIAL ASSESSMENT (OFFICIAL TEMPLATE) ── */
