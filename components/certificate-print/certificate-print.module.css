@@ -1,0 +1,346 @@
+.document {
+  color: #1e293b;
+  font-family: "Plus Jakarta Sans", "Inter", Arial, sans-serif;
+}
+.sheet {
+  position: relative;
+  box-sizing: border-box;
+  margin: 0 auto 1.25rem;
+  width: 100%;
+  max-width: 297mm;
+  padding: clamp(1rem, 2.6vw, 1.8rem);
+  background: linear-gradient(135deg, #c084fc 0%, #60a5fa 52%, #38bdf8 100%);
+  border-radius: 12px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.panel {
+  position: relative;
+  z-index: 1;
+  min-height: 100%;
+  background: #ffffff;
+  border-radius: 20px;
+  padding: clamp(1.25rem, 3vw, 2.2rem) clamp(1.5rem, 3.5vw, 2.75rem);
+  box-shadow: 0 4px 20px rgba(30, 41, 59, 0.08);
+}
+.mascotTopRight {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: clamp(7rem, 18vw, 13.5rem);
+  height: auto;
+  z-index: 2;
+  pointer-events: none;
+}
+.mascotBottomLeft {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: clamp(7rem, 18vw, 13.5rem);
+  height: auto;
+  z-index: 2;
+  pointer-events: none;
+}
+.preview {
+  margin: 0 0 1rem;
+  color: #812111;
+  text-align: center;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.cover {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  min-height: 29rem;
+  text-align: center;
+}
+.coverHeader {
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+}
+.logo {
+  display: block;
+  margin: 0 auto 0.25rem;
+  width: auto;
+  max-width: min(100%, 9rem);
+  height: 2.6rem;
+  object-fit: contain;
+}
+.title {
+  margin: 0;
+  color: #2d4bb8;
+  font-size: clamp(1.35rem, 3.6vw, 2.5rem);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.number {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #334155;
+}
+.recipient {
+  display: grid;
+  justify-items: center;
+  gap: 0.3rem;
+  width: 100%;
+}
+.presentTo {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #334155;
+}
+.recipient h2 {
+  margin: 0;
+  color: #2d4bb8;
+  font-size: clamp(1.25rem, 3.2vw, 2.1rem);
+  font-weight: 800;
+}
+.recipientMeta {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #475569;
+}
+.divider {
+  width: min(75%, 34rem);
+  height: 1px;
+  background: #cbd5e1;
+  margin-top: 0.4rem;
+}
+.program {
+  display: grid;
+  justify-items: center;
+  gap: 0.45rem;
+  max-width: 40rem;
+}
+.forCompleting {
+  margin: 0;
+  font-size: 0.82rem;
+  color: #475569;
+}
+.pill {
+  display: inline-block;
+  margin: 0;
+  background: #2d4bb8;
+  color: #ffffff;
+  border-radius: 999px;
+  padding: 0.32rem 1.4rem;
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.awardCopy {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.45;
+  color: #334155;
+}
+.issuance {
+  display: grid;
+  justify-items: center;
+  gap: 0.4rem;
+  width: 100%;
+}
+.dateLine {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #334155;
+}
+.signatories {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: clamp(2rem, 8vw, 7rem);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.signatory {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 11.5rem;
+}
+.signature {
+  display: block;
+  margin: 0 auto 0.15rem;
+  max-width: 10rem;
+  height: 3.4rem;
+  object-fit: contain;
+}
+.signatoryName {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #1e293b;
+}
+.signatoryRule {
+  width: 11rem;
+  height: 3px;
+  background: #2d4bb8;
+  margin: 0.2rem 0;
+  border-radius: 2px;
+}
+.signatoryRole {
+  margin: 0;
+  font-size: 0.76rem;
+  color: #475569;
+}
+.skillsWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  min-height: 29rem;
+}
+.tableHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 0.25rem;
+}
+.transcriptHeading {
+  flex: 1;
+  text-align: center;
+  color: #2d4bb8;
+  font-size: clamp(1rem, 2.2vw, 1.45rem);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.skills {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: clamp(0.7rem, 1.3vw, 0.84rem);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.skills thead th {
+  background: #2d4bb8;
+  color: #ffffff;
+  font-weight: 700;
+  text-align: center;
+  padding: 0.55rem 0.5rem;
+  border: 1px solid #2d4bb8;
+}
+.skills tbody td,
+.skills tbody th {
+  border: 1px solid #cbd5e1;
+  padding: 0.45rem 0.55rem;
+  vertical-align: middle;
+  font-weight: 400;
+}
+.skills tbody tr:nth-child(even) {
+  background: #f8fafc;
+}
+.centerCell {
+  text-align: center;
+  font-weight: 600 !important;
+}
+.skillCell {
+  text-align: left;
+  font-weight: 600 !important;
+  color: #1e293b;
+}
+.descCell {
+  text-align: left;
+  line-height: 1.35;
+  color: #334155;
+}
+.transcriptFooter {
+  margin-top: auto;
+  padding-top: 0.85rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.25rem;
+}
+.scale {
+  flex: 1 1 26rem;
+  border-collapse: collapse;
+  font-size: 0.72rem;
+  text-align: center;
+}
+.scale th,
+.scale td {
+  border: 1px solid #94a3b8;
+  padding: 0.35rem 0.3rem;
+}
+.scaleHeader {
+  background: #2d4bb8;
+  color: #ffffff;
+  font-weight: 800;
+  width: 4.5rem;
+}
+.gradeCell {
+  font-weight: 700;
+  color: #1e293b;
+}
+.transcriptSignatory {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+}
+@page certificate {
+  size: A4 landscape;
+  margin: 0;
+}
+@media print {
+  .document {
+    page: certificate;
+    font-size: 10pt;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .sheet {
+    width: 297mm;
+    height: 210mm;
+    max-width: none;
+    border-radius: 0;
+    margin: 0;
+    padding: 9mm;
+    break-inside: avoid;
+  }
+  .sheet + .sheet {
+    break-before: page;
+  }
+  .panel {
+    height: 100%;
+    padding: 9mm 14mm;
+    box-shadow: none;
+  }
+  .cover,
+  .skillsWrap {
+    min-height: 0;
+    height: 100%;
+  }
+  .mascotTopRight,
+  .mascotBottomLeft {
+    width: 46mm;
+  }
+  .title {
+    font-size: 26pt;
+  }
+  .recipient h2 {
+    font-size: 21pt;
+  }
+  .skills {
+    font-size: 8.5pt;
+  }
+  .skills thead {
+    display: table-header-group;
+  }
+  .skills tr,
+  .scale tr,
+  .signatory {
+    break-inside: avoid;
+  }
+}

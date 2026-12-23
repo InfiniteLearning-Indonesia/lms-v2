@@ -3,11 +3,13 @@
 
 import { API_BASE_URL } from "@/lib/config";
 
-import { useEffect, useState, useRef } from "react";
-import { Award, Download, FileText, GraduationCap, Loader2, Printer, CheckCircle2, Sparkles, Building2, User, Calendar, Lock } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { useEffect, useState } from "react";
+import { Award, Download, FileText, Loader2, Printer, Building2, Lock } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { CertificatePrint } from "@/components/certificate-print/certificate-print";
+import { getApprovedCertificateAssets, mapCertificateDocument, type CertificateDocuments } from "@/components/certificate-print/certificate-api";
 import JSZip from "jszip";
 import { replaceTranscriptMentor } from "./transcript-docx-mentor";
 import { toast } from "sonner";
@@ -25,6 +27,7 @@ interface GradeData {
     id: string;
     name: string;
     batchName: string;
+    batchId?: string;
   };
   mentor: {
     name: string;
@@ -52,6 +55,7 @@ interface GradeData {
   predicate: string;
   locked?: boolean;
   lockReason?: string | null;
+  documents?: CertificateDocuments;
   certificateLocked?: boolean;
   certificateLockReason?: string | null;
   isCertificateReleased?: boolean;
@@ -123,9 +127,18 @@ export function StudentCertificateView({ profile }: { profile: any }) {
       .finally(() => setIsLoading(false));
   }, []);
 
-  const handlePrint = () => {
+  const handlePrint = async () => {
     if (subTab !== "transcript") {
-      window.print();
+      if (!certificateView || certificateView.locked) return;
+      try {
+        await document.fonts.ready;
+        const images = Array.from(document.querySelectorAll<HTMLImageElement>("#printable-area img"));
+        await Promise.all(images.map(image => image.decode()));
+        if (images.some(image => !image.naturalWidth)) throw new Error("Aset cetak tidak tersedia");
+        window.print();
+      } catch {
+        toast.error("Aset resmi gagal dimuat. Muat ulang sebelum mencetak.");
+      }
       return;
     }
 
@@ -371,8 +384,13 @@ export function StudentCertificateView({ profile }: { profile: any }) {
 
   const transcriptSkills = getTranscriptSkills(activeGrade.microItems);
   const roomyTranscript = transcriptSkills.softSkills.length + transcriptSkills.hardSkills.length <= 10;
-
-  const isBlocked = Boolean(subTab === "transcript" ? activeGrade.locked : activeGrade.certificateLocked);
+  const certificateKind = subTab === "internship_certificate" ? "magang" : "kelulusan";
+  const certificateView = subTab === "transcript" ? null : mapCertificateDocument(
+    certificateKind,
+    activeGrade.documents?.[certificateKind],
+    getApprovedCertificateAssets(activeGrade.program.batchId, activeGrade.program.id, certificateKind),
+  );
+  const isBlocked = subTab === "transcript" ? Boolean(activeGrade.locked) : certificateView?.locked !== false;
   let blockTitle = "";
   let blockMessage = "";
   let blockReason = "";
@@ -387,17 +405,10 @@ export function StudentCertificateView({ profile }: { profile: any }) {
       blockMessage = `Transkrip Nilai untuk program ${activeGrade?.program?.name} belum dikonfirmasi atau sedang ditarik kembali untuk proses finalisasi oleh mentor pembimbing Anda.`;
       blockReason = "Menunggu Rilis Official Mentor";
     }
-  } else if (isBlocked) {
-    // Certificate & Internship Certificate
-    if (activeGrade.certificateLockReason === "LOGBOOK_INCOMPLETE") {
-      blockTitle = "Logbook Belum Lengkap (Bulan 1 - 4)";
-      blockMessage = `Sertifikat Kelulusan sudah dirilis, namun Anda belum bisa mengaksesnya karena seluruh Logbook (Bulan 1 sampai 4) belum berstatus Accepted. Silakan lengkapi logbook Anda yang masih berstatus Pending/Revision.`;
-      blockReason = "Syarat Logbook 4 Bulan Belum Terpenuhi";
-    } else {
-      blockTitle = "Sertifikat Belum Dirilis oleh Mentor";
-      blockMessage = `Sertifikat Kelulusan untuk program ${activeGrade?.program?.name} belum dikonfirmasi atau sedang ditarik kembali untuk proses finalisasi oleh mentor pembimbing Anda.`;
-      blockReason = "Menunggu rilis sertifikat";
-    }
+  } else if (certificateView?.locked) {
+    blockTitle = `${certificateKind === "magang" ? "Sertifikat Magang" : "Sertifikat Kelulusan"} Belum Tersedia`;
+    blockMessage = certificateView.message;
+    blockReason = "Menunggu kesiapan dokumen ini";
   }
 
   return (
@@ -428,7 +439,7 @@ export function StudentCertificateView({ profile }: { profile: any }) {
             left: 0;
             top: 0;
             width: 100%;
-            padding: ${subTab === "transcript" ? "12mm" : "15mm 20mm"};
+            padding: ${subTab === "transcript" ? "12mm" : "0"};
             background: white !important;
             color: black !important;
             box-sizing: border-box;
@@ -860,109 +871,9 @@ export function StudentCertificateView({ profile }: { profile: any }) {
               </div>
             </div>
           ) : (
-            /* ── VIEW SERTIFIKAT KELULUSAN (MASSIVE PHASE) ── */
-            <Card className="border-4 border-brand-purple/40 shadow-xl bg-card relative overflow-hidden p-8">
-              <div className="absolute inset-0 bg-radial from-brand-purple/5 to-transparent pointer-events-none" />
-
-              {/* Certificate Decorative Border Container */}
-              <div className="border-2 border-dashed border-brand-purple/30 p-8 rounded-2xl relative space-y-8 text-center">
-
-                {/* Header Certificate */}
-                <div className="space-y-2">
-                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-purple/10 text-brand-purple font-bold text-xs">
-                    <Sparkles className="w-4 h-4" />
-                    {subTab === "internship_certificate" ? "CERTIFICATE OF INTERNSHIP COMPLETION" : "CERTIFICATE OF STUPEN COMPLETION"}
-                  </div>
-                  <h1 className="font-heading font-black text-3xl md:text-4xl text-foreground tracking-tight uppercase">
-                    {subTab === "internship_certificate" ? "SERTIFIKAT MAGANG (INTERNSHIP)" : "SERTIFIKAT KELULUSAN STUDI INDEPENDEN"}
-                  </h1>
-                  <p className="text-xs text-muted-foreground tracking-widest uppercase">
-                    No. Sertifikat: IL/{subTab === "internship_certificate" ? "INTERN" : "STUPEN"}/{new Date().getFullYear()}/{activeGrade.student.id.slice(0, 6).toUpperCase()}
-                  </p>
-                </div>
-
-                {/* Mentee Name Section */}
-                <div className="space-y-2 py-4">
-                  <p className="text-xs text-muted-foreground italic">Diberikan secara resmi kepada:</p>
-                  <h2 className="font-heading font-extrabold text-3xl md:text-4xl text-brand-purple underline decoration-brand-purple/30 decoration-2 underline-offset-8">
-                    {activeGrade.student.name}
-                  </h2>
-                  <p className="text-xs font-medium text-muted-foreground pt-2">
-                    {activeGrade.student.institution}
-                  </p>
-                </div>
-
-                {/* Statement Section */}
-                <div className="max-w-2xl mx-auto space-y-2 text-xs leading-relaxed text-foreground">
-                  <p>
-                    {subTab === "internship_certificate"
-                      ? "Telah secara sukses menyelesaikan seluruh rangkaian Program Magang Industri (Internship) & Implementasi Proyek pada:"
-                      : "Telah secara sukses menyelesaikan seluruh rangkaian Program Studi Independen (Stupen) & Proyek Akhir pada:"}
-                  </p>
-                  <p className="font-heading font-bold text-base text-foreground">
-                    `{activeGrade.program.name}` ({activeGrade.program.batchName})
-                  </p>
-                  {subTab === "internship_certificate" ? (
-                    <p className="text-muted-foreground">
-                      dan dinyatakan telah memenuhi kualifikasi serta standar kompetensi magang industri dengan predikat:
-                    </p>
-                  ) : (
-                    <p className="text-muted-foreground">
-                      dengan akumulasi hasil penilaian Fase Massive dan akumulasi penilaian keseluruhan sebagai berikut:
-                    </p>
-                  )}
-                </div>
-
-                {/* Grade Badges & Predicate */}
-                <div className="flex flex-wrap justify-center items-center gap-6 py-4">
-                  {subTab !== "internship_certificate" && (
-                    <>
-                      <div className="p-4 rounded-xl bg-card border border-border shadow-xs text-center min-w-[140px]">
-                        <p className="text-[10px] text-muted-foreground font-semibold uppercase">Total Massive Score</p>
-                        <p className="font-heading font-black text-2xl text-brand-purple">{activeGrade.totalMassiveScore.toFixed(1)}</p>
-                      </div>
-
-                      <div className="p-4 rounded-xl bg-card border border-border shadow-xs text-center min-w-[140px]">
-                        <p className="text-[10px] text-muted-foreground font-semibold uppercase">Nilai Akumulasi Akhir</p>
-                        <p className="font-heading font-black text-2xl text-brand-purple">{activeGrade.finalScore.toFixed(1)}</p>
-                      </div>
-                    </>
-                  )}
-
-                  <div className="p-4 rounded-xl bg-brand-purple/10 border border-brand-purple/30 text-center min-w-[180px]">
-                    <p className="text-[10px] text-brand-purple font-semibold uppercase">
-                      {subTab === "internship_certificate" ? "Status Kelulusan Magang" : "Predikat Kelulusan"}
-                    </p>
-                    <p className="font-heading font-black text-lg text-brand-purple">
-                      {subTab === "internship_certificate" ? "Lulus Magang (Satisfactory)" : activeGrade.predicate}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Signatures & Seal */}
-                <div className="pt-8 flex justify-between items-end max-w-3xl mx-auto text-xs">
-                  <div className="text-center">
-                    <p className="font-bold text-foreground">{activeGrade.mentor?.name || "Mentor Program"}</p>
-                    <div className="w-32 h-0.5 bg-border mx-auto my-2" />
-                    <p className="text-[10px] text-muted-foreground">Program Mentor</p>
-                  </div>
-
-                  <div className="flex flex-col items-center">
-                    <div className="w-16 h-16 rounded-full bg-brand-purple/20 border-2 border-brand-purple flex items-center justify-center mb-1">
-                      <Award className="w-8 h-8 text-brand-purple" />
-                    </div>
-                    <span className="text-[9px] font-mono text-muted-foreground">VERIFIED CERTIFICATE</span>
-                  </div>
-
-                  <div className="text-center">
-                    <p className="font-bold text-foreground">Director Infinite Learning</p>
-                    <div className="w-32 h-0.5 bg-border mx-auto my-2" />
-                    <p className="text-[10px] text-muted-foreground">PT Infinite Learning Indonesia</p>
-                  </div>
-                </div>
-
-              </div>
-            </Card>
+            certificateView && !certificateView.locked
+              ? <CertificatePrint document={certificateView.document} presentation={certificateView.presentation} />
+              : null
           );
         })()}
       </div>

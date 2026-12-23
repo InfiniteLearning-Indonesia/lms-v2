@@ -28,6 +28,7 @@ import { AdminUsersList } from "./admin/admin-users-list";
 import { AdminUserInvite } from "./admin/admin-user-invite";
 import { AdminProgramsList } from "./admin/admin-programs-list";
 import { AdminBatchesList } from "./admin/admin-batches-list";
+import { CertificateNumberPanel } from "./admin/certificate-number-panel";
 import { AdminProfileSettings } from "./admin/admin-profile-settings";
 import { AdminGradeRecapExport } from "./admin/admin-grade-recap-export";
 
@@ -147,6 +148,8 @@ export function AdminDashboard({ profile, onProfileUpdate }: AdminDashboardProps
       setActiveTab("users");
     } else if (tab === "audit") {
       setActiveTab("audit");
+    } else if (tab === "certificate-numbers") {
+      setActiveTab("certificate-numbers");
     }
   }, [searchParams]);
 
@@ -933,7 +936,7 @@ export function AdminDashboard({ profile, onProfileUpdate }: AdminDashboardProps
       </motion.div>
 
       <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full font-sans">
-        <TabsList className="w-full flex overflow-x-auto whitespace-nowrap md:grid md:grid-cols-7 mb-8 min-h-14 p-1.5 bg-secondary/80 border border-border rounded-2xl gap-1.5 scrollbar-none shadow-xs">
+        <TabsList className="w-full flex overflow-x-auto whitespace-nowrap mb-8 min-h-14 p-1.5 bg-secondary/80 border border-border rounded-2xl gap-1.5 scrollbar-none shadow-xs">
           <TabsTrigger
             value="users"
             className="text-sm font-semibold font-heading flex items-center justify-center gap-2.5 py-2.5 px-3 rounded-md shrink-0 cursor-pointer"
@@ -970,6 +973,13 @@ export function AdminDashboard({ profile, onProfileUpdate }: AdminDashboardProps
             <span>Rekap Nilai</span>
           </TabsTrigger>
           <TabsTrigger
+            value="certificate-numbers"
+            className="text-sm font-semibold font-heading flex items-center justify-center gap-2.5 py-2.5 px-3 rounded-md shrink-0 cursor-pointer"
+          >
+            <FileSpreadsheet className="w-5 h-5 text-brand-purple shrink-0" />
+            <span>Nomor Sertifikat</span>
+          </TabsTrigger>
+          <TabsTrigger
             value="audit"
             className="text-sm font-semibold font-heading flex items-center justify-center gap-2.5 py-2.5 px-3 rounded-md shrink-0 cursor-pointer"
           >
@@ -984,6 +994,14 @@ export function AdminDashboard({ profile, onProfileUpdate }: AdminDashboardProps
             <span>Pengaturan</span>
           </TabsTrigger>
         </TabsList>
+
+        <TabsContent value="certificate-numbers" className="outline-hidden">
+          <CertificateNumberPanel
+            batches={batchesList}
+            programs={programsData?.programs || []}
+            loading={isLoadingPrograms || isLoadingBatches}
+          />
+        </TabsContent>
 
         {/* ──────── TAB 1: MANAJEMEN PENGGUNA ──────── */}
         <TabsContent value="users" className="space-y-6 outline-hidden">
