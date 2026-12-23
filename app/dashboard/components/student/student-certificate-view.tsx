@@ -429,9 +429,51 @@ export function StudentCertificateView({ profile }: { profile: any }) {
           ${subTab === "transcript" ? `
             #printable-area > div {
               padding: 0 !important;
+              overflow: visible !important;
+              break-inside: auto;
             }
             #printable-area, #printable-area * {
               font-family: 'Times New Roman', Times, serif !important;
+            }
+            /* Keep the form compact without limiting transcript length. */
+            #printable-area > div > .relative > * {
+              margin-block: 0 !important;
+            }
+            #printable-area > div > .relative > * + * {
+              margin-top: 6px !important;
+            }
+            #printable-area table {
+              break-inside: auto;
+            }
+            #printable-area tr {
+              break-inside: avoid;
+            }
+            #printable-area td, #printable-area th {
+              padding-top: 2px !important;
+              padding-bottom: 2px !important;
+            }
+            #printable-area > div > .relative > table:first-of-type td {
+              padding-top: 4px !important;
+              padding-bottom: 4px !important;
+            }
+            #printable-area > div > .relative > table:first-of-type img {
+              height: 40px;
+            }
+            #printable-area > div > .relative > table:last-of-type td {
+              padding-top: 6px !important;
+              padding-bottom: 6px !important;
+            }
+            #printable-area .text-2xs {
+              font-size: 10px;
+              line-height: 1.15;
+              break-inside: avoid;
+            }
+            #printable-area .text-2xs th {
+              line-height: 1.15;
+            }
+            #printable-area > div > .relative > div:last-child {
+              padding-top: 6px !important;
+              break-inside: avoid;
             }
           ` : ""}
           .no-print {
