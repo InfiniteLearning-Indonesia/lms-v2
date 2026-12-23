@@ -2,6 +2,7 @@
 
 import { API_BASE_URL } from "@/lib/config";
 
+import { parseCertificateReadiness, certificateReleaseFeedback, type CertificateReadiness } from "@/components/certificate-print/certificate-readiness";
 import Link from "next/link";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { FileSpreadsheet, Loader2, Pencil, Plus, Settings, Trash2, Upload, Award, Calendar, FileText, AlertTriangle, ShieldAlert, X, CheckCircle2, ArrowUpDown, TriangleAlert, Save } from "lucide-react";
@@ -224,6 +225,10 @@ export function MentorAssessmentView({
     scoreInput: "",
   });
 
+  const [certificateReleaseResult, setCertificateReleaseResult] = useState<{
+    programId: string; readiness: CertificateReadiness[] | null;
+  } | null>(null);
+  const visibleCertificateReleaseResult = certificateReleaseResult?.programId === selectedProgramId ? certificateReleaseResult : null;
   const [isReleaseModalOpen, setIsReleaseModalOpen] = useState(false);
   const [releaseCountdown, setReleaseCountdown] = useState(5);
   const [isSubmittingRelease, setIsSubmittingRelease] = useState(false);
@@ -1454,6 +1459,23 @@ export function MentorAssessmentView({
       </Card>
 
       {/* ── WARNING MODAL: RILIS SERTIFIKAT & TRANSKRIP ── */}
+      {assessmentTab === "Massive" && isCertificateReleased && visibleCertificateReleaseResult && (
+        <div role="status" className="rounded-xl border border-border bg-card p-4 space-y-3 text-sm">
+          <p className="font-semibold">Hasil kesiapan sertifikat setelah rilis</p>
+          <p>{certificateReleaseFeedback(visibleCertificateReleaseResult.readiness).message}</p>
+          {visibleCertificateReleaseResult.readiness?.map(row => (
+            <div key={row.batchId} className="space-y-1">
+              <p className="font-medium break-all">Batch: {row.batchId}</p>
+              <ul className="list-disc pl-5">
+                <li>Kelulusan: {row.documents.kelulusan.ready} siap, {row.documents.kelulusan.blocked} tertahan</li>
+                <li>Magang: {row.documents.magang.ready} siap, {row.documents.magang.blocked} tertahan</li>
+              </ul>
+            </div>
+          ))}
+          <p className="text-muted-foreground">Ringkasan ini berasal dari server saat rilis. Admin dapat memeriksa nomor di panel Nomor Sertifikat; mentee melihat alasan terkunci pada masing-masing dokumen.</p>
+        </div>
+      )}
+
       {isReleaseModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-xs">
           <div className="bg-card border border-border rounded-2xl shadow-2xl max-w-lg w-full max-h-[90dvh] overflow-y-auto p-6 space-y-5 animate-in fade-in zoom-in-95 duration-200">
@@ -1491,13 +1513,16 @@ export function MentorAssessmentView({
                     <p className="text-2xs leading-relaxed">
                       {isCurrentReleased
                         ? `Dokumen saat ini BERSTATUS SUDAH DIRILIS. Apakah Anda yakin ingin MENARIK KEMBALI rilis ${assessmentTab === "Micro" ? "Transkrip Nilai (Micro)" : "Sertifikat Kelulusan & Magang"} untuk program ini?`
-                        : `Menerbitkan ${assessmentTab === "Micro" ? "Transkrip Nilai (Micro)" : "Sertifikat Kelulusan & Magang"} akan mengizinkan seluruh mentee pada program ini untuk mengunduh dan mencetak dokumen resmi akademik mereka.`}
+                        : assessmentTab === "Micro"
+                          ? "Menerbitkan Transkrip Nilai (Micro) akan mengizinkan seluruh mentee pada program ini untuk mengunduh dan mencetak dokumen resmi akademik mereka."
+                          : "Mengaktifkan rilis Sertifikat Kelulusan & Magang untuk seluruh batch pada program ini. Server memeriksa kesiapan setiap mentee dan jenis dokumen; rilis tidak menjamin semua dokumen dapat diunduh."}
                     </p>
                   </div>
 
                   <ul className="list-disc pl-4 space-y-1 text-2xs text-muted-foreground">
                     <li>Pastikan rekap penilaian absensi, tugas, dan kompetensi sudah diperiksa.</li>
-                    <li>Mentee dapat mengakses transkrip / sertifikat secara real-time setelah rilis aktif.</li>
+                    <li>{assessmentTab === "Micro" ? "Mentee dapat mengakses transkrip / sertifikat secara real-time setelah rilis aktif." : "Sebelum rilis, pastikan admin telah menyinkronkan nomor masing-masing dokumen dan data resmi telah disetujui. FE belum memverifikasi kelengkapan nilai atau ketersediaan unduhan."}</li>
+                    {assessmentTab === "Massive" && <li>Dokumen tanpa nomor, logbook Accepted, data penerbitan, atau nilai Massive yang valid (Kelulusan) tetap tertahan. Logo dan tanda tangan resmi juga harus disetujui sebelum cetak. Penarikan rilis menutup akses sertifikat seluruh program.</li>}
                   </ul>
                 </div>
               );
@@ -1561,7 +1586,16 @@ export function MentorAssessmentView({
                       if (assessmentTab === "Micro") {
                         toast.success(d.isTranscriptReleased ? "Transkrip Nilai (Micro) berhasil dirilis untuk mentee!" : "Rilis Transkrip Nilai ditarik kembali.");
                       } else {
-                        toast.success(d.isCertificateReleased ? "Sertifikat Kelulusan & Sertifikat Magang berhasil dirilis untuk mentee!" : "Rilis Sertifikat ditarik kembali.");
+                        if (d.isCertificateReleased) {
+                          const readiness = parseCertificateReadiness(d.publicationSummary);
+                          setCertificateReleaseResult({ programId: selectedProgramId, readiness });
+                          const feedback = certificateReleaseFeedback(readiness);
+                          if (feedback.complete) toast.success(feedback.message);
+                          else toast.warning(feedback.message);
+                        } else {
+                          setCertificateReleaseResult(null);
+                          toast.success("Rilis Sertifikat ditarik kembali.");
+                        }
                       }
                     } else {
                       const errData = await res.json().catch(() => ({}));
