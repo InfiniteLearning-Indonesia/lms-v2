@@ -106,12 +106,13 @@ export function mapCertificateDocument(kind: CertificateKind, input: unknown, as
   if (raw.locked === true) return lock(filled(raw.lockReason) ? raw.lockReason : "DOCUMENT_UNAVAILABLE");
   if (raw.locked !== false || raw.lockReason !== null) return lock("DOCUMENT_UNAVAILABLE");
   const recipient = record(raw.recipient), program = record(raw.program), issuance = record(raw.issuance);
-  if (![raw.officialNumber, recipient.name, recipient.nim, recipient.institution, recipient.studyProgram,
+  if (![raw.officialNumber, recipient.name, recipient.nim,
     program.name, program.batchName, issuance.place, issuance.signatoryName, issuance.signatoryTitle].every(filled) ||
     !validDate(program.startDate) || !validDate(program.endDate) || !validDate(issuance.issuedOn) ||
     program.endDate < program.startDate) return lock("INVALID_DOCUMENT");
 
   const text = (value: unknown) => value as string;
+  const optText = (value: unknown) => (typeof value === "string" ? value.trim() : "");
   const endYear = text(program.endDate).slice(0, 4);
   const periodLabel = `from ${monthYear(text(program.startDate))} to ${monthYear(text(program.endDate))} ${endYear}.`;
   const primarySignatory: CertificatePrintSignatory = {
@@ -121,7 +122,7 @@ export function mapCertificateDocument(kind: CertificateKind, input: unknown, as
   };
   const base = {
     officialNumber: text(raw.officialNumber),
-    recipient: { name: text(recipient.name), nim: text(recipient.nim), institution: text(recipient.institution), studyProgram: text(recipient.studyProgram) },
+    recipient: { name: text(recipient.name), nim: text(recipient.nim), institution: optText(recipient.institution), studyProgram: optText(recipient.studyProgram) },
     program: { name: text(program.name), batchLabel: text(program.batchName), periodLabel },
     issuerName: assets?.issuerName ?? "",
     issuance: { place: text(issuance.place), dateLabel: dateLabel(text(issuance.issuedOn)) },

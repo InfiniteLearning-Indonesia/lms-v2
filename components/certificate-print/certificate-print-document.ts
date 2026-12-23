@@ -61,8 +61,8 @@ export function canRenderCertificatePrint(
   doc: CertificatePrintDocument,
   presentation: CertificatePrintPresentation,
 ): boolean {
-  if (![doc.officialNumber, doc.recipient.name, doc.recipient.nim, doc.recipient.institution,
-    doc.recipient.studyProgram, doc.program.name, doc.program.batchLabel, doc.program.periodLabel,
+  if (![doc.officialNumber, doc.recipient.name, doc.recipient.nim,
+    doc.program.name, doc.program.batchLabel, doc.program.periodLabel,
     doc.issuerName, doc.issuance.place, doc.issuance.dateLabel].every(present)) return false;
 
   const approved = presentation.kind === "approved";
