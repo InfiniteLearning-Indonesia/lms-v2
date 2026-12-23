@@ -128,8 +128,19 @@ export function StudentCertificateView({ profile }: { profile: any }) {
   }, []);
 
   const handlePrint = async () => {
+    const activeGrade = gradesData[selectedProgramIndex] || gradesData[0];
     if (subTab !== "transcript") {
       if (!certificateView || certificateView.locked) return;
+      const previousTitle = document.title;
+      const restoreTitle = () => {
+        document.title = previousTitle;
+        window.removeEventListener("afterprint", restoreTitle);
+        window.clearTimeout(fallbackTimeout);
+      };
+      const fileLabel = certificateKind === "magang" ? "Sertifikat Magang" : "Sertifikat Kelulusan";
+      document.title = `${fileLabel} - ${sanitizeFileName(activeGrade.student.name)}`;
+      window.addEventListener("afterprint", restoreTitle, { once: true });
+      const fallbackTimeout = window.setTimeout(restoreTitle, 1500);
       try {
         await document.fonts.ready;
         const images = Array.from(document.querySelectorAll<HTMLImageElement>("#printable-area img"));
@@ -137,12 +148,12 @@ export function StudentCertificateView({ profile }: { profile: any }) {
         if (images.some(image => !image.naturalWidth)) throw new Error("Aset cetak tidak tersedia");
         window.print();
       } catch {
+        restoreTitle();
         toast.error("Aset resmi gagal dimuat. Muat ulang sebelum mencetak.");
       }
       return;
     }
 
-    const activeGrade = gradesData[selectedProgramIndex] || gradesData[0];
     const previousTitle = document.title;
     const restoreTitle = () => {
       document.title = previousTitle;
@@ -438,12 +449,18 @@ export function StudentCertificateView({ profile }: { profile: any }) {
             position: absolute;
             left: 0;
             top: 0;
-            width: 100%;
+            width: ${subTab === "transcript" ? "100%" : "297mm"};
+            margin: 0 !important;
             padding: ${subTab === "transcript" ? "12mm" : "0"};
             background: white !important;
             color: black !important;
             box-sizing: border-box;
           }
+          ${subTab !== "transcript" ? `
+            #printable-area > * {
+              margin: 0 !important;
+            }
+          ` : ""}
           ${subTab === "transcript" ? `
             #printable-area > div {
               padding: 0 !important;
