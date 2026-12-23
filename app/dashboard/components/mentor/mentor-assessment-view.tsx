@@ -168,15 +168,16 @@ export function MentorAssessmentView({
   }, [allStudents, searchQuery, sortOrder]);
 
   const [currentPage, setCurrentPage] = useState(1);
-  const ITEMS_PER_PAGE = 10;
+  const [pageSize, setPageSize] = useState<number>(10);
+  const PAGE_SIZE_OPTIONS = [10, 25, 50, 100, 1000];
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, sortOrder, selectedProgramId, assessmentTab]);
+  }, [searchQuery, sortOrder, selectedProgramId, assessmentTab, pageSize]);
 
   const paginatedStudents = useMemo(() => {
-    return gradeStudentPage(filteredAndSortedStudents, currentPage, ITEMS_PER_PAGE);
-  }, [filteredAndSortedStudents, currentPage]);
+    return gradeStudentPage(filteredAndSortedStudents, currentPage, pageSize);
+  }, [filteredAndSortedStudents, currentPage, pageSize]);
 
   const [directScoreModal, setDirectScoreModal] = useState({
     isOpen: false,
@@ -209,8 +210,7 @@ export function MentorAssessmentView({
   };
 
   const canEditStudent = (studentId: string) => canEditGrade(studentId, legacyStudentIds, isReadOnly);
-  const hasLegacyDefaults = (studentId: string) => legacyStudentIds === undefined || legacyStudentIds.includes(studentId);
-  const calculateRAScore = (studentId: string, ra: any) => rubricGrade(studentId, ra, rubrikAssessments, externalScores, competencyScores, calculateCompetencyScore, hasLegacyDefaults(studentId));
+  const calculateRAScore = (studentId: string, ra: any) => rubricGrade(studentId, ra, rubrikAssessments, externalScores, competencyScores, calculateCompetencyScore, true);
 
   if (activeSubTab === "rubric") {
     return (
@@ -662,10 +662,9 @@ export function MentorAssessmentView({
       const att = attendanceScores?.[student.id];
       const details = phase === "Micro" ? att?.microDetails : att?.massiveDetails;
       const phaseScore = phase === "Micro" ? att?.microScore : att?.massiveScore;
-      if (!hasLegacyDefaults(student.id) && (column.source === "attendance" ? phaseScore == null : details?.oncamScore == null)) return { value: "—", title: "Belum ada data nilai" };
       const finalScore = column.source === "attendance"
-        ? (phaseScore !== undefined ? phaseScore : 65.0)
-        : (details?.oncamScore !== undefined ? details.oncamScore : 65.0);
+        ? (phaseScore !== undefined && phaseScore !== null ? phaseScore : 65.0)
+        : (details?.oncamScore !== undefined && details?.oncamScore !== null ? details.oncamScore : 65.0);
       let title = "Nilai otomatis (Default: 65.0)";
       if (details && details.totalSyncDays > 0) {
         title = column.source === "attendance"
@@ -676,13 +675,13 @@ export function MentorAssessmentView({
     }
     if (column.source === "rubric") {
       const score = calculateRAScore(student.id, column.rubric);
-      return { value: score === null ? "—" : ensureMinScore(score).toFixed(1), title: score === null ? "Belum ada data nilai" : "" };
+      return { value: ensureMinScore(score ?? 65).toFixed(1), title: "" };
     }
     const directMatch = competencyScores.find(s => s.studentId === student.id && s.competencyId === column.competency.id);
     const sourceScore = directMatch?.score ?? calculateCompetencyScore(student.id, column.competency.id);
-    const finalScore = sourceScore ?? (hasLegacyDefaults(student.id) ? 65 : null);
+    const finalScore = sourceScore ?? 65;
     const pendingScore = pendingScores[`${student.id}:${column.competency.id}`];
-    return { value: pendingScore !== undefined ? pendingScore.toFixed(1) : (finalScore === null ? "—" : ensureMinScore(finalScore).toFixed(1)), score: finalScore, title: canEditStudent(student.id) ? "Dobel klik untuk menginput/mengubah nilai secara langsung" : "Hanya baca" };
+    return { value: pendingScore !== undefined ? pendingScore.toFixed(1) : ensureMinScore(finalScore).toFixed(1), score: finalScore, title: canEditStudent(student.id) ? "Dobel klik untuk menginput/mengubah nilai secara langsung" : "Hanya baca" };
   };
 
   const activeColumns = getColumns(assessmentTab);
@@ -1238,11 +1237,27 @@ export function MentorAssessmentView({
                   </div>
 
                   {/* Pagination Controls */}
-                  {filteredAndSortedStudents.length > ITEMS_PER_PAGE && (
-                    <div className="flex items-center justify-between px-4 py-3 mt-4 border border-border rounded-xl bg-muted/20">
-                      <span className="text-xs text-muted-foreground font-medium">
-                        Menampilkan {(currentPage - 1) * ITEMS_PER_PAGE + 1} - {Math.min(currentPage * ITEMS_PER_PAGE, filteredAndSortedStudents.length)} dari {filteredAndSortedStudents.length} mentee (Halaman {currentPage} dari {Math.ceil(filteredAndSortedStudents.length / ITEMS_PER_PAGE)})
-                      </span>
+                  {filteredAndSortedStudents.length > 0 && (
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 mt-4 border border-border rounded-xl bg-muted/20">
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground font-medium">
+                        <span>Tampilkan per halaman:</span>
+                        <select
+                          aria-label="Tampilkan per halaman"
+                          value={pageSize}
+                          onChange={(e) => {
+                            setPageSize(Number(e.target.value));
+                            setCurrentPage(1);
+                          }}
+                          className="h-8 px-2 text-xs bg-background border border-border rounded-lg text-foreground font-medium focus:outline-hidden cursor-pointer"
+                        >
+                          {PAGE_SIZE_OPTIONS.map((size) => (
+                            <option key={size} value={size}>{size}</option>
+                          ))}
+                        </select>
+                        <span className="sm:ml-1">
+                          Menampilkan {(currentPage - 1) * pageSize + 1} - {Math.min(currentPage * pageSize, filteredAndSortedStudents.length)} dari {filteredAndSortedStudents.length} mentee (Halaman {currentPage} dari {Math.max(1, Math.ceil(filteredAndSortedStudents.length / pageSize))})
+                        </span>
+                      </div>
                       <div className="flex items-center gap-2">
                         <Button
                           variant="outline"
@@ -1256,7 +1271,7 @@ export function MentorAssessmentView({
                         <Button
                           variant="outline"
                           size="sm"
-                          disabled={currentPage * ITEMS_PER_PAGE >= filteredAndSortedStudents.length}
+                          disabled={currentPage * pageSize >= filteredAndSortedStudents.length}
                           onClick={() => setCurrentPage((p) => p + 1)}
                           className="h-8 text-xs cursor-pointer"
                         >

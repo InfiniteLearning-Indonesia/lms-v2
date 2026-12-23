@@ -47,7 +47,7 @@ const firstTable = tree => nodes(tree, node => node.type === 'table')[0];
 const rows = tree => nodes(firstTable(tree), node => node.type === 'tr' && nodes(node, child => child.type === 'td').length > 0);
 const button = (tree, label) => nodes(tree, node => typeof node.props?.onClick === 'function' && content(node).trim() === label)[0];
 
-test('the existing paginated table renders all 64 unique rows, real score cells, and no names panel', () => {
+test('the existing paginated table renders all 64 unique rows, minimum 65.0 threshold, supports expanding up to 1000 rows, and has no names panel', () => {
   const harness = tableHarness();
   const seen = [];
   for (let page = 1; page <= 7; page++) {
@@ -59,13 +59,21 @@ test('the existing paginated table renders all 64 unique rows, real score cells,
     if (page === 7) {
       assert.match(content(current[3]), /92\.0/);
       assert.equal(nodes(current[3], cell => cell.type === 'td').at(-1).props.onDoubleClick, undefined);
-      assert.match(content(current[0]), /—/);
-      assert.doesNotMatch(content(current[0]), /65\.0/);
+      assert.match(content(current[0]), /65\.0/);
+      assert.doesNotMatch(content(current[0]), /—/);
     }
     if (page < 7) button(tree, 'Selanjutnya').props.onClick();
   }
   assert.equal(new Set(seen).size, 64);
-  assert.doesNotMatch(content(harness.render()), /Semua Mentee Program/);
+  const tree = harness.render();
+  assert.doesNotMatch(content(tree), /Semua Mentee Program/);
+  const pageSizeSelect = nodes(tree, node => node.type === 'select' && node.props['aria-label'] === 'Tampilkan per halaman')[0];
+  assert.ok(pageSizeSelect);
+  const optionValues = nodes(pageSizeSelect, node => node.type === 'option').map(node => node.props.value);
+  assert.deepEqual(optionValues, [10, 25, 50, 100, 1000]);
+  pageSizeSelect.props.onChange({ target: { value: '1000' } });
+  const expandedTree = harness.render();
+  assert.equal(rows(expandedTree).length, 64);
 });
 
 test('search and sorting operate over the full display roster', () => {
