@@ -463,6 +463,42 @@
   padding: 0.72cqw 0.85cqw;
 }
 
+/* Page 2 (Hard Skills): expand table cleanly down to the bottom of the card while preserving style */
+.sheet[data-certificate-sheet="hard-skills"] .skillsWrap {
+  padding-bottom: 6.4cqw;
+}
+
+.sheet[data-certificate-sheet="hard-skills"] .skillsTableFrame {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.sheet[data-certificate-sheet="hard-skills"] .skills {
+  flex: 1 1 auto;
+  height: 100%;
+  font-size: 1.08cqw;
+}
+
+.sheet[data-certificate-sheet="hard-skills"] .skills thead tr {
+  height: 5.4cqw;
+}
+
+.sheet[data-certificate-sheet="hard-skills"] .skills thead th {
+  height: 5.4cqw;
+  padding: 1.45cqw 0.8cqw;
+  font-size: 1.34cqw;
+}
+
+.sheet[data-certificate-sheet="hard-skills"] .skills tbody td,
+.sheet[data-certificate-sheet="hard-skills"] .skills tbody th {
+  padding: 0.9cqw 1.1cqw;
+}
+
+.sheet[data-certificate-sheet="hard-skills"] .skillsWrap[data-density="tight"] .skills {
+  font-size: 1.02cqw;
+}
+
 .centerCell {
   text-align: center;
   font-weight: 500 !important;
