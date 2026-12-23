@@ -116,6 +116,10 @@ export async function replaceTranscriptMentor(
     const serializer = new XMLSerializer();
     zip.file(relPath, serializer.serializeToString(rels));
     zip.file("[Content_Types].xml", serializer.serializeToString(types));
+  } else {
+    // Leave clean blank vertical space for manual signature when no PNG asset exists.
+    paragraph();
+    paragraph();
   }
   paragraph(mentor?.fullNameWithTitle || mentor?.name || "-", true);
   return new XMLSerializer().serializeToString(doc);
