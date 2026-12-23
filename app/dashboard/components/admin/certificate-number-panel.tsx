@@ -1,15 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Papa from "papaparse";
+import { ArrowDown, ArrowUp, ArrowUpDown, Pencil, X } from "lucide-react";
 import { API_BASE_URL } from "@/lib/config";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { Batch } from "./types";
 
 const kinds = ["kelulusan", "magang"] as const;
 type Kind = (typeof kinds)[number];
-const kindLabel = { kelulusan: "Kelulusan", magang: "Magang" };
+const kindLabel = { kelulusan: "No. Sertifikat Kelulusan", magang: "No. Sertifikat Magang" };
 const statusLabel = { synced: "Tersinkron", blank: "Belum diisi", problem: "Bermasalah" };
 const readinessLabel: Record<string, string> = {
   NUMBER_NOT_SYNCED: "Nomor belum tersinkron",
@@ -17,7 +19,7 @@ const readinessLabel: Record<string, string> = {
   OFFICIAL_METADATA_UNAVAILABLE: "Data resmi belum tersedia",
   PENDING_RELEASE: "Menunggu rilis",
   NOT_PUBLISHED: "Belum diterbitkan",
-  PUBLISHED: "Diterbitkan (akses mengikuti syarat mentee)",
+  PUBLISHED: "Diterbitkan",
 };
 const errorLabel: Record<string, string> = {
   STALE_REVISION: "Roster berubah sejak terakhir dimuat.",
@@ -59,9 +61,18 @@ type Roster = {
 };
 type Conflict = { studentId: string; kind: Kind; code: string };
 type Option = { id: string; name: string };
-type Edit =
-  | { mode: "draft"; studentId: string; kind: Kind; number: string; version: number }
-  | { mode: "nim"; studentId: string; nim: string };
+type SortField = "name" | "nim" | "kelulusan" | "magang";
+type SortDir = "asc" | "desc";
+type ModalState = {
+  studentId: string;
+  name: string;
+  email?: string;
+  nim: string;
+  kelulusan: string;
+  magang: string;
+  officialKelulusan: string | null;
+  officialMagang: string | null;
+};
 type CsvPreviewRow = {
   studentId: string;
   name: string;
@@ -103,7 +114,7 @@ export function CertificateNumberPanel({ batches, programs, loading }: {
       <CardHeader>
         <CardTitle>Nomor Sertifikat &amp; NIM</CardTitle>
         <CardDescription>
-          Kelola NIM mentee serta nomor resmi Kelulusan dan Magang (satuan atau impor CSV). Menyimpan NIM/draft atau melakukan sinkronisasi tidak merilis sertifikat dan tidak mengubah nilai.
+          Kelola NIM mentee serta No. Sertifikat Kelulusan dan Magang (via modal satuan atau impor CSV). Menyimpan NIM/draft atau sinkronisasi tidak merilis sertifikat dan tidak mengubah nilai.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
@@ -135,9 +146,11 @@ export function CertificateNumberPanel({ batches, programs, loading }: {
 function IssuanceScope({ batch, program }: { batch: Option; program: Option }) {
   const endpoint = `${API_BASE_URL}/classes/batches/${encodeURIComponent(batch.id)}/programs/${encodeURIComponent(program.id)}/certificate-issuance`;
   const [roster, setRoster] = useState<Roster | null>(null);
-  const [edit, setEdit] = useState<Edit | null>(null);
+  const [modal, setModal] = useState<ModalState | null>(null);
   const [csvPreview, setCsvPreview] = useState<CsvPreview | null>(null);
   const [search, setSearch] = useState("");
+  const [sortField, setSortField] = useState<SortField>("name");
+  const [sortDir, setSortDir] = useState<SortDir>("asc");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(true);
   const inFlight = useRef(true);
@@ -167,7 +180,7 @@ function IssuanceScope({ batch, program }: { batch: Option; program: Option }) {
   }, []);
 
   const refresh = async () => {
-    if (inFlight.current || edit) return;
+    if (inFlight.current || modal) return;
     inFlight.current = true;
     setBusy(true);
     setError("");
@@ -199,7 +212,7 @@ function IssuanceScope({ batch, program }: { batch: Option; program: Option }) {
       if (response.status === 409) {
         const conflict = await response.json().catch(() => ({}));
         setConflicts(Array.isArray(conflict?.conflicts) ? conflict.conflicts : []);
-        setEdit(null);
+        setModal(null);
         setRoster(null);
         const reason = errorLabel[conflict?.code] ?? "Ada konflik pada nomor sertifikat.";
         try {
@@ -220,21 +233,19 @@ function IssuanceScope({ batch, program }: { batch: Option; program: Option }) {
         throw new Error("Jumlah perubahan tidak dapat diverifikasi. Muat ulang roster sebelum mencoba lagi.");
       }
       setRoster(updated);
-      setEdit(null);
+      setModal(null);
       setCsvPreview(null);
       if (successMessage) {
         setNotice(successMessage(data, updated));
       } else if (path === "/sync") {
         setNotice(`${data.updatedCount === 0 ? "Tidak ada nomor resmi yang berubah." : `${data.updatedCount} nomor resmi diperbarui.`} ${updated.complete ? "Semua NIM & nomor dalam cakupan tersinkron." : "NIM atau nomor belum lengkap; periksa ringkasan dan status per dokumen."}`);
       } else {
-        setNotice("Draft disimpan. Nomor resmi tidak berubah.");
+        setNotice("Data tersimpan. Klik \"Sync Nomor Sertifikat\" untuk menyinkronkan nomor resmi.");
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Operasi gagal.");
-      if (!(err instanceof InvalidInputError)) {
-        setRoster(null);
-        setEdit(null);
-      }
+      setRoster(null);
+      setModal(null);
     } finally {
       inFlight.current = false;
       setBusy(false);
@@ -242,7 +253,7 @@ function IssuanceScope({ batch, program }: { batch: Option; program: Option }) {
   };
 
   const sync = () => {
-    if (!roster || edit || inFlight.current || roster.releaseState !== "unreleased" || !roster.rows.length) return;
+    if (!roster || modal || inFlight.current || roster.releaseState !== "unreleased" || !roster.rows.length) return;
     const replaces = roster.rows.some(row => kinds.some(kind => {
       const { officialNumber, draftNumber } = row.documents[kind];
       return Boolean(officialNumber && draftNumber && officialNumber !== draftNumber);
@@ -301,8 +312,8 @@ function IssuanceScope({ batch, program }: { batch: Option; program: Option }) {
         const emailCol = col("email");
         const nameCol = col("name", "nama", "mentee");
         const nimCol = col("nim");
-        const kelCol = col("kelulusan", "nomor_kelulusan", "nomor kelulusan", "certificate_number", "no_kelulusan");
-        const magCol = col("magang", "nomor_magang", "nomor magang", "internship_number", "no_magang");
+        const kelCol = col("kelulusan", "nomor_kelulusan", "nomor kelulusan", "no. sertifikat kelulusan", "certificate_number", "no_kelulusan");
+        const magCol = col("magang", "nomor_magang", "nomor magang", "no. sertifikat magang", "internship_number", "no_magang");
 
         if (!nimCol && !kelCol && !magCol) {
           setError("CSV harus memiliki minimal satu kolom: nim, kelulusan, atau magang.");
@@ -364,15 +375,125 @@ function IssuanceScope({ batch, program }: { batch: Option; program: Option }) {
     );
   };
 
+  const handleSaveModal = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!modal) return;
+    const nim = modal.nim.trim();
+    const kelulusan = modal.kelulusan.trim();
+    const magang = modal.magang.trim();
+    if (nim.length > 64 || /\p{Cc}/u.test(modal.nim)) {
+      setError("NIM maksimal 64 karakter dan tidak boleh berisi karakter kontrol.");
+      return;
+    }
+    if (kelulusan.length > 128 || /\p{Cc}/u.test(modal.kelulusan) || magang.length > 128 || /\p{Cc}/u.test(modal.magang)) {
+      setError("Nomor sertifikat maksimal 128 karakter dan tidak boleh berisi karakter kontrol.");
+      return;
+    }
+    void mutate(
+      "POST",
+      "/import",
+      {
+        rows: [
+          {
+            studentId: modal.studentId,
+            nim: nim || null,
+            kelulusan: kelulusan || null,
+            magang: magang || null,
+          },
+        ],
+      },
+      (data) => {
+        const nimChanged = Number(data.updatedNimCount ?? 0) > 0;
+        const draftChanged = Number(data.updatedDraftCount ?? 0) > 0;
+        if (!nimChanged && !draftChanged) return `Tidak ada perubahan untuk ${modal.name}.`;
+        return `Data ${modal.name} disimpan (${nimChanged ? "NIM diperbarui" : ""}${nimChanged && draftChanged ? ", " : ""}${draftChanged ? "draft nomor diperbarui — klik Sync Nomor Sertifikat untuk menerapkan" : ""}).`;
+      },
+    );
+  };
+
+  const toggleSort = (field: SortField) => {
+    if (sortField === field) {
+      setSortDir(prev => (prev === "asc" ? "desc" : "asc"));
+    } else {
+      setSortField(field);
+      setSortDir("asc");
+    }
+  };
+
+  const renderSortIcon = (field: SortField) => {
+    if (sortField !== field) return <ArrowUpDown className="h-3.5 w-3.5 opacity-45" />;
+    return sortDir === "asc" ? <ArrowUp className="h-3.5 w-3.5" /> : <ArrowDown className="h-3.5 w-3.5" />;
+  };
+
   const locked = roster?.releaseState !== "unreleased";
-  const filteredRows = (roster?.rows ?? []).filter(row => {
-    if (!search.trim()) return true;
+  const sortedRows = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return row.name.toLowerCase().includes(q) || (row.email ?? "").toLowerCase().includes(q) || (row.nim ?? "").toLowerCase().includes(q);
-  });
+    const list = (roster?.rows ?? []).filter(row => {
+      if (!q) return true;
+      return (
+        row.name.toLowerCase().includes(q) ||
+        (row.email ?? "").toLowerCase().includes(q) ||
+        (row.nim ?? "").toLowerCase().includes(q) ||
+        (row.documents.kelulusan.officialNumber ?? row.documents.kelulusan.draftNumber ?? "").toLowerCase().includes(q) ||
+        (row.documents.magang.officialNumber ?? row.documents.magang.draftNumber ?? "").toLowerCase().includes(q)
+      );
+    });
+    const val = (row: Row): string => {
+      if (sortField === "name") return row.name;
+      if (sortField === "nim") return row.nim?.trim() ?? "";
+      const doc = row.documents[sortField];
+      return (doc.officialNumber ?? doc.draftNumber ?? "").trim();
+    };
+    return [...list].sort((a, b) => {
+      const av = val(a);
+      const bv = val(b);
+      // Push blank entries to the bottom when sorting non-name columns ascending
+      if (sortField !== "name") {
+        if (!av && bv) return 1;
+        if (av && !bv) return -1;
+      }
+      const cmp = av.localeCompare(bv, "id", { numeric: true, sensitivity: "base" });
+      return sortDir === "asc" ? cmp : -cmp;
+    });
+  }, [roster?.rows, search, sortField, sortDir]);
+
   const nimSummary = roster?.nimSummary ?? {
     filled: (roster?.rows ?? []).filter(r => Boolean(r.nim?.trim())).length,
     blank: (roster?.rows ?? []).filter(r => !r.nim?.trim()).length,
+  };
+
+  const renderNumberCell = (doc: IssuanceDocument) => {
+    const displayValue = doc.draftNumber ?? doc.officialNumber;
+    const isDraftDifferent = Boolean(doc.draftNumber && doc.draftNumber !== doc.officialNumber);
+    const badgeVariant =
+      doc.status === "synced"
+        ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30"
+        : doc.status === "problem"
+          ? "bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/30"
+          : "bg-muted text-muted-foreground border-border";
+    return (
+      <div className="space-y-1">
+        <div className="font-mono text-xs break-all">
+          {displayValue ? displayValue : <span className="font-sans text-muted-foreground">—</span>}
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Badge variant="outline" className={`px-1.5 py-0 text-[10px] font-medium ${badgeVariant}`}>
+            {isDraftDifferent && doc.issue === "UNSYNCED_DRAFT" ? "Draft belum sync" : statusLabel[doc.status]}
+          </Badge>
+          {doc.issue && doc.issue !== "UNSYNCED_DRAFT" && (
+            <span className="text-[11px] text-destructive">{errorLabel[doc.issue] ?? doc.issue}</span>
+          )}
+          {doc.status === "synced" && doc.readiness === "NIM_MISSING" && (
+            <span className="text-[11px] text-amber-700 dark:text-amber-400">{readinessLabel.NIM_MISSING}</span>
+          )}
+        </div>
+        {isDraftDifferent && doc.officialNumber && (
+          <div className="text-[11px] text-muted-foreground font-mono break-all">
+            Resmi saat ini: {doc.officialNumber}
+          </div>
+        )}
+      </div>
+    );
   };
 
   return (
@@ -385,9 +506,9 @@ function IssuanceScope({ batch, program }: { batch: Option; program: Option }) {
         <div className="flex flex-wrap gap-2">
           <input ref={fileInputRef} type="file" accept=".csv,text/csv" className="hidden" onChange={handleCsvFile} />
           <Button type="button" variant="outline" disabled={busy || !roster?.rows.length} onClick={downloadCsvTemplate}>Unduh Template CSV</Button>
-          <Button type="button" variant="outline" disabled={busy || locked || !!edit || !roster?.rows.length} onClick={() => fileInputRef.current?.click()}>Impor CSV (NIM &amp; Nomor)</Button>
-          <Button type="button" variant="outline" disabled={busy || !!edit} onClick={refresh}>Muat ulang roster</Button>
-          <Button type="button" disabled={busy || locked || !!edit || !roster?.rows.length} onClick={sync}>Sync Nomor Sertifikat</Button>
+          <Button type="button" variant="outline" disabled={busy || locked || !!modal || !roster?.rows.length} onClick={() => fileInputRef.current?.click()}>Impor CSV (NIM &amp; Nomor)</Button>
+          <Button type="button" variant="outline" disabled={busy || !!modal} onClick={refresh}>Muat ulang roster</Button>
+          <Button type="button" disabled={busy || locked || !!modal || !roster?.rows.length} onClick={sync}>Sync Nomor Sertifikat</Button>
         </div>
       </div>
       {busy && <p className="text-sm" role="status">{roster ? "Memproses nomor sertifikat…" : "Memuat roster…"}</p>}
@@ -412,14 +533,14 @@ function IssuanceScope({ batch, program }: { batch: Option; program: Option }) {
           {csvPreview.matched.length > 0 && (
             <div className="max-h-48 overflow-y-auto rounded border bg-background">
               <table className="w-full text-xs text-left">
-                <thead className="bg-muted"><tr><th className="p-2">Mentee</th><th className="p-2">NIM</th><th className="p-2">Draft Kelulusan</th><th className="p-2">Draft Magang</th></tr></thead>
+                <thead className="bg-muted"><tr><th className="p-2">Mentee</th><th className="p-2">NIM</th><th className="p-2">No. Sertifikat Kelulusan</th><th className="p-2">No. Sertifikat Magang</th></tr></thead>
                 <tbody>
                   {csvPreview.matched.map(item => (
                     <tr key={item.studentId} className="border-t">
                       <td className="p-2 font-medium">{item.name}</td>
-                      <td className="p-2">{item.nim ?? "—"}</td>
-                      <td className="p-2">{item.kelulusan ?? "—"}</td>
-                      <td className="p-2">{item.magang ?? "—"}</td>
+                      <td className="p-2 font-mono">{item.nim ?? "—"}</td>
+                      <td className="p-2 font-mono">{item.kelulusan ?? "—"}</td>
+                      <td className="p-2 font-mono">{item.magang ?? "—"}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -457,93 +578,201 @@ function IssuanceScope({ batch, program }: { batch: Option; program: Option }) {
           {roster.rows.length > 0 && (
             <input
               type="text"
-              placeholder="Cari nama, email, atau NIM…"
+              placeholder="Cari nama, email, NIM, atau nomor…"
               value={search}
               onChange={e => setSearch(e.target.value)}
-              className="h-9 w-64 rounded-md border border-input bg-background px-3 text-sm"
+              className="h-9 w-72 rounded-md border border-input bg-background px-3 text-sm"
             />
           )}
         </div>
         {!roster.rows.length ? <p className="text-sm">Tidak ada mentee dalam cakupan ini.</p> : (
           <div className="overflow-x-auto rounded-md border">
-            <table className="w-full min-w-[54rem] text-left text-sm">
-              <thead className="bg-muted"><tr>
-                <th scope="col" className="p-3">Mentee</th>
-                <th scope="col" className="p-3">NIM</th>
-                {kinds.map(kind => <th key={kind} scope="col" className="p-3">{kindLabel[kind]}</th>)}
-              </tr></thead>
+            <table className="w-full min-w-[60rem] border-separate border-spacing-0 text-left text-sm">
+              <thead>
+                <tr>
+                  <th
+                    scope="col"
+                    className="sticky left-0 z-20 min-w-[14rem] border-b border-r border-border bg-muted p-3 font-semibold shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]"
+                  >
+                    <button type="button" onClick={() => toggleSort("name")} className="inline-flex items-center gap-1.5 hover:text-foreground cursor-pointer">
+                      <span>Mentee</span>
+                      {renderSortIcon("name")}
+                    </button>
+                  </th>
+                  <th scope="col" className="min-w-[10rem] border-b border-border bg-muted p-3 font-semibold">
+                    <button type="button" onClick={() => toggleSort("nim")} className="inline-flex items-center gap-1.5 hover:text-foreground cursor-pointer">
+                      <span>NIM</span>
+                      {renderSortIcon("nim")}
+                    </button>
+                  </th>
+                  <th scope="col" className="min-w-[17rem] border-b border-border bg-muted p-3 font-semibold">
+                    <button type="button" onClick={() => toggleSort("kelulusan")} className="inline-flex items-center gap-1.5 hover:text-foreground cursor-pointer">
+                      <span>No. Sertifikat Kelulusan</span>
+                      {renderSortIcon("kelulusan")}
+                    </button>
+                  </th>
+                  <th scope="col" className="min-w-[17rem] border-b border-border bg-muted p-3 font-semibold">
+                    <button type="button" onClick={() => toggleSort("magang")} className="inline-flex items-center gap-1.5 hover:text-foreground cursor-pointer">
+                      <span>No. Sertifikat Magang</span>
+                      {renderSortIcon("magang")}
+                    </button>
+                  </th>
+                  <th
+                    scope="col"
+                    className="sticky right-0 z-20 w-[6.5rem] border-b border-l border-border bg-muted p-3 text-center font-semibold shadow-[-2px_0_4px_-2px_rgba(0,0,0,0.08)]"
+                  >
+                    Aksi
+                  </th>
+                </tr>
+              </thead>
               <tbody>
-                {filteredRows.map(row => {
-                  const editingNim = edit?.mode === "nim" && edit.studentId === row.studentId ? edit : null;
-                  return <tr className="border-t align-top" key={row.studentId}>
-                    <th scope="row" className="p-3 font-medium">
-                      <div>{row.name}</div>
+                {sortedRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="p-6 text-center text-muted-foreground">
+                      Tidak ada mentee yang cocok dengan pencarian.
+                    </td>
+                  </tr>
+                ) : sortedRows.map(row => (
+                  <tr className="group hover:bg-muted/30" key={row.studentId}>
+                    <th
+                      scope="row"
+                      className="sticky left-0 z-10 border-b border-r border-border bg-background p-3 align-middle font-medium shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)] group-hover:bg-muted/30"
+                    >
+                      <div className="font-medium text-foreground">{row.name}</div>
                       {row.email && <div className="text-xs font-normal text-muted-foreground">{row.email}</div>}
                     </th>
-                    <td className="space-y-1 p-3">
-                      {editingNim ? (
-                        <form className="space-y-2" onSubmit={event => {
-                          event.preventDefault();
-                          const nim = editingNim.nim.trim();
-                          if (nim.length > 64 || /\p{Cc}/u.test(editingNim.nim)) {
-                            setError("NIM maksimal 64 karakter dan tidak boleh berisi karakter kontrol.");
-                            return;
-                          }
-                          void mutate("PUT", `/students/${encodeURIComponent(row.studentId)}/nim`, { nim: nim || null }, () => "NIM berhasil disimpan.");
-                        }}>
-                          <label className="grid gap-1 text-xs">NIM — {row.name}
-                            <input className="h-9 rounded-md border border-input bg-background px-2 text-sm" autoFocus disabled={busy || locked} maxLength={64} value={editingNim.nim} onChange={event => setEdit({ mode: "nim", studentId: row.studentId, nim: event.target.value })} />
-                          </label>
-                          <div className="flex flex-wrap gap-2">
-                            <Button size="sm" type="submit" disabled={busy || locked}>Simpan NIM</Button>
-                            <Button size="sm" type="button" variant="outline" disabled={busy} onClick={() => setEdit(null)}>Batal</Button>
-                          </div>
-                        </form>
-                      ) : <>
-                        <p className="font-mono text-xs">{row.nim?.trim() ? row.nim : <span className="text-amber-700 dark:text-amber-400">Belum diisi</span>}</p>
-                        <Button type="button" variant="outline" size="sm" aria-label={`Edit NIM — ${row.name}`} disabled={locked || busy || !!edit} onClick={() => setEdit({ mode: "nim", studentId: row.studentId, nim: row.nim ?? "" })}>Edit NIM</Button>
-                      </>}
+                    <td className="border-b border-border p-3 align-middle">
+                      {row.nim?.trim() ? (
+                        <span className="font-mono text-xs">{row.nim}</span>
+                      ) : (
+                        <span className="text-xs text-amber-700 dark:text-amber-400">Belum diisi</span>
+                      )}
                     </td>
-                    {kinds.map(kind => {
-                      const doc = row.documents[kind];
-                      const editing = edit?.mode === "draft" && edit.studentId === row.studentId && edit.kind === kind ? edit : null;
-                      return <td key={kind} className="space-y-1 p-3">
-                        <p>Status: <strong>{statusLabel[doc.status]}</strong></p>
-                        <p>Kesiapan: {readinessLabel[doc.readiness] ?? "Belum diketahui"}</p>
-                        {doc.issue && <p className="text-destructive">{errorLabel[doc.issue] ?? doc.issue}</p>}
-                        <p className="whitespace-pre-wrap break-all">Nomor resmi: {doc.officialNumber ?? "—"}</p>
-                        {editing ? (
-                          <form className="space-y-2" onSubmit={event => {
-                            event.preventDefault();
-                            const number = editing.number.trim();
-                            if (number.length > 128 || /\p{Cc}/u.test(editing.number)) {
-                              setError("Nomor maksimal 128 karakter dan tidak boleh berisi karakter kontrol.");
-                              return;
-                            }
-                            void mutate("PUT", `/students/${encodeURIComponent(row.studentId)}/draft`, { kind, number: number || null, expectedVersion: editing.version });
-                          }}>
-                            <label className="grid gap-1">Draft {kindLabel[kind]} — {row.name}
-                              <input className="h-9 rounded-md border border-input bg-background px-2" autoFocus disabled={busy || locked} maxLength={128} value={editing.number} onChange={event => setEdit({ ...editing, number: event.target.value })} />
-                            </label>
-                            <p className="text-xs text-muted-foreground">Kosongkan untuk menghapus draft saja.</p>
-                            <div className="flex flex-wrap gap-2">
-                              <Button size="sm" type="submit" disabled={busy || locked}>Simpan draft</Button>
-                              <Button size="sm" type="button" variant="outline" disabled={busy} onClick={() => setEdit(null)}>Batal</Button>
-                            </div>
-                          </form>
-                        ) : <>
-                          <p className="whitespace-pre-wrap break-all">Draft: {doc.draftNumber ?? "—"}</p>
-                          <Button type="button" variant="outline" size="sm" aria-label={`Edit draft ${kindLabel[kind]} — ${row.name}`} disabled={locked || busy || !!edit} onClick={() => setEdit({ mode: "draft", studentId: row.studentId, kind, number: doc.draftNumber ?? "", version: doc.version })}>Edit draft</Button>
-                        </>}
-                      </td>;
-                    })}
-                  </tr>;
-                })}
+                    <td className="border-b border-border p-3 align-middle">
+                      {renderNumberCell(row.documents.kelulusan)}
+                    </td>
+                    <td className="border-b border-border p-3 align-middle">
+                      {renderNumberCell(row.documents.magang)}
+                    </td>
+                    <td className="sticky right-0 z-10 border-b border-l border-border bg-background p-3 text-center align-middle shadow-[-2px_0_4px_-2px_rgba(0,0,0,0.08)] group-hover:bg-muted/30">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        aria-label={`Edit NIM & Nomor Sertifikat — ${row.name}`}
+                        disabled={locked || busy}
+                        onClick={() => {
+                          setError("");
+                          setModal({
+                            studentId: row.studentId,
+                            name: row.name,
+                            email: row.email,
+                            nim: row.nim ?? "",
+                            kelulusan: row.documents.kelulusan.draftNumber ?? row.documents.kelulusan.officialNumber ?? "",
+                            magang: row.documents.magang.draftNumber ?? row.documents.magang.officialNumber ?? "",
+                            officialKelulusan: row.documents.kelulusan.officialNumber,
+                            officialMagang: row.documents.magang.officialNumber,
+                          });
+                        }}
+                      >
+                        <Pencil className="mr-1.5 h-3.5 w-3.5" />
+                        Edit
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
         )}
       </>}
+
+      {/* Modal Input NIM & Nomor Sertifikat */}
+      {modal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="cert-edit-modal-title"
+        >
+          <div className="w-full max-w-lg rounded-xl border border-border bg-card p-6 shadow-2xl space-y-5">
+            <div className="flex items-start justify-between gap-3 border-b border-border pb-3">
+              <div>
+                <h4 id="cert-edit-modal-title" className="text-base font-semibold text-foreground">
+                  Edit NIM &amp; Nomor Sertifikat
+                </h4>
+                <p className="text-xs text-muted-foreground">
+                  {modal.name}{modal.email ? ` · ${modal.email}` : ""}
+                </p>
+              </div>
+              <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => setModal(null)} aria-label="Tutup modal">
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+
+            <form onSubmit={handleSaveModal} className="space-y-4">
+              <label className="grid gap-1.5 text-sm font-medium">
+                <span>NIM</span>
+                <input
+                  type="text"
+                  autoFocus
+                  maxLength={64}
+                  disabled={busy || locked}
+                  placeholder="Contoh: 23052010030"
+                  value={modal.nim}
+                  onChange={e => setModal({ ...modal, nim: e.target.value })}
+                  className="h-9 rounded-md border border-input bg-background px-3 font-mono text-sm"
+                />
+              </label>
+
+              <label className="grid gap-1.5 text-sm font-medium">
+                <span>No. Sertifikat Kelulusan</span>
+                <input
+                  type="text"
+                  maxLength={128}
+                  disabled={busy || locked}
+                  placeholder="Contoh: 0001/IL-CODING-BOOTCAMP/MICB/X/2026"
+                  value={modal.kelulusan}
+                  onChange={e => setModal({ ...modal, kelulusan: e.target.value })}
+                  className="h-9 rounded-md border border-input bg-background px-3 font-mono text-sm"
+                />
+                {modal.officialKelulusan && (
+                  <span className="text-xs font-normal text-muted-foreground font-mono">
+                    Nomor resmi tersinkron: {modal.officialKelulusan}
+                  </span>
+                )}
+              </label>
+
+              <label className="grid gap-1.5 text-sm font-medium">
+                <span>No. Sertifikat Magang</span>
+                <input
+                  type="text"
+                  maxLength={128}
+                  disabled={busy || locked}
+                  placeholder="Contoh: 0001/IL-INTERNSHIP/MICB/X/2026"
+                  value={modal.magang}
+                  onChange={e => setModal({ ...modal, magang: e.target.value })}
+                  className="h-9 rounded-md border border-input bg-background px-3 font-mono text-sm"
+                />
+                {modal.officialMagang && (
+                  <span className="text-xs font-normal text-muted-foreground font-mono">
+                    Nomor resmi tersinkron: {modal.officialMagang}
+                  </span>
+                )}
+              </label>
+
+              <p className="text-xs text-muted-foreground">
+                NIM tersimpan langsung; perubahan No. Sertifikat tersimpan sebagai draft dan baru menjadi nomor resmi setelah klik <strong>Sync Nomor Sertifikat</strong>.
+              </p>
+
+              <div className="flex items-center justify-end gap-2 border-t border-border pt-3">
+                <Button type="button" variant="outline" disabled={busy} onClick={() => setModal(null)}>Batal</Button>
+                <Button type="submit" disabled={busy || locked}>Simpan</Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
@@ -556,8 +785,6 @@ function readScope(data: Roster | null, batchId: string, programId: string): Ros
   }
   return data;
 }
-
-class InvalidInputError extends Error {}
 
 function requestError(status: number) {
   if (status === 400) return "Nomor atau permintaan tidak valid. Periksa kembali isian.";
