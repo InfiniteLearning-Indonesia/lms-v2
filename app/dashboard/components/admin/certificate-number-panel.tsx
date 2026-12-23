@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Papa from "papaparse";
-import { ArrowDown, ArrowUp, ArrowUpDown, Pencil, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Pencil, Send, ShieldAlert, Undo2, X } from "lucide-react";
 import { API_BASE_URL } from "@/lib/config";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -147,6 +147,7 @@ function IssuanceScope({ batch, program }: { batch: Option; program: Option }) {
   const endpoint = `${API_BASE_URL}/classes/batches/${encodeURIComponent(batch.id)}/programs/${encodeURIComponent(program.id)}/certificate-issuance`;
   const [roster, setRoster] = useState<Roster | null>(null);
   const [modal, setModal] = useState<ModalState | null>(null);
+  const [releaseConfirm, setReleaseConfirm] = useState<"release" | "withdraw" | null>(null);
   const [csvPreview, setCsvPreview] = useState<CsvPreview | null>(null);
   const [search, setSearch] = useState("");
   const [sortField, setSortField] = useState<SortField>("name");
@@ -260,6 +261,44 @@ function IssuanceScope({ batch, program }: { batch: Option; program: Option }) {
     }));
     if (replaces && !window.confirm(`Ganti nomor resmi yang berbeda dengan draft di ${batch.name} — ${program.name}? Sinkronisasi mencakup seluruh roster (${roster.rows.length} mentee), untuk kedua jenis dokumen. Tindakan ini tidak merilis sertifikat.`)) return;
     void mutate("POST", "/sync", { revision: roster.revision, confirmReplacement: replaces });
+  };
+
+  const handleToggleReleaseCertificate = async () => {
+    if (inFlight.current || !roster) return;
+    inFlight.current = true;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    setConflicts([]);
+    try {
+      const response = await fetch(`${API_BASE_URL}/classes/programs/${encodeURIComponent(program.id)}/release-certificate`, {
+        method: "POST",
+        credentials: "include",
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(typeof data?.message === "string" ? data.message : requestError(response.status));
+      }
+      const updated = await loadRoster();
+      setRoster(updated);
+      setReleaseConfirm(null);
+      if (data?.isCertificateReleased) {
+        const summaries = Array.isArray(data.publicationSummary) ? data.publicationSummary : [];
+        const target = summaries.find((s: { batchId?: string }) => s?.batchId === batch.id) ?? summaries[0];
+        const summaryText = target?.documents
+          ? ` Kelulusan: ${target.documents.kelulusan?.ready ?? 0} siap / ${target.documents.kelulusan?.blocked ?? 0} tertahan · Magang: ${target.documents.magang?.ready ?? 0} siap / ${target.documents.magang?.blocked ?? 0} tertahan.`
+          : "";
+        setNotice(`Sertifikat untuk ${program.name} berhasil dirilis.${summaryText}`);
+      } else {
+        setNotice(`Rilis sertifikat untuk ${program.name} berhasil ditarik. NIM dan nomor sertifikat kini dapat diedit kembali.`);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal mengubah status rilis sertifikat.");
+      setReleaseConfirm(null);
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
   };
 
   const downloadCsvTemplate = () => {
@@ -509,8 +548,30 @@ function IssuanceScope({ batch, program }: { batch: Option; program: Option }) {
           <input ref={fileInputRef} type="file" accept=".csv,text/csv" className="hidden" onChange={handleCsvFile} />
           <Button type="button" variant="outline" disabled={busy || !roster?.rows.length} onClick={downloadCsvTemplate}>Unduh Template CSV</Button>
           <Button type="button" variant="outline" disabled={busy || locked || !!modal || !roster?.rows.length} onClick={() => fileInputRef.current?.click()}>Impor CSV (NIM &amp; Nomor)</Button>
-          <Button type="button" variant="outline" disabled={busy || !!modal} onClick={refresh}>Muat ulang roster</Button>
-          <Button type="button" disabled={busy || locked || !!modal || !roster?.rows.length} onClick={sync}>Sync Nomor Sertifikat</Button>
+          <Button type="button" variant="outline" disabled={busy || !!modal || !!releaseConfirm} onClick={refresh}>Muat ulang roster</Button>
+          <Button type="button" variant="secondary" disabled={busy || locked || !!modal || !!releaseConfirm || !roster?.rows.length} onClick={sync}>Sync Nomor Sertifikat</Button>
+          {roster && (
+            locked ? (
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={busy || !!modal || !!releaseConfirm}
+                onClick={() => { setError(""); setReleaseConfirm("withdraw"); }}
+              >
+                <Undo2 className="mr-1.5 h-4 w-4" />
+                Tarik Rilis Sertifikat
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                disabled={busy || !!modal || !!releaseConfirm || !roster.rows.length}
+                onClick={() => { setError(""); setReleaseConfirm("release"); }}
+              >
+                <Send className="mr-1.5 h-4 w-4" />
+                Rilis Sertifikat
+              </Button>
+            )
+          )}
         </div>
       </div>
       {busy && <p className="text-sm" role="status">{roster ? "Memproses nomor sertifikat…" : "Memuat roster…"}</p>}
@@ -561,8 +622,8 @@ function IssuanceScope({ batch, program }: { batch: Option; program: Option }) {
         </ul>
       )}
       {roster && <>
-        {locked && <p className="rounded-md border p-3 text-sm" role="status">
-          {roster.releaseState === "mixed" ? "Sebagian kelas masih memiliki rilis aktif." : "Sertifikat dalam cakupan ini sudah dirilis."} Tarik rilis melalui Assessment → Massive sebelum mengedit NIM/nomor atau melakukan sync. Setelah koreksi, rilis ulang secara terpisah.
+        {locked && <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm" role="status">
+          {roster.releaseState === "mixed" ? "Sebagian kelas masih memiliki rilis aktif." : "Sertifikat dalam cakupan ini sudah dirilis."} Klik <strong>Tarik Rilis Sertifikat</strong> di atas jika ingin mengedit NIM/nomor atau melakukan sync ulang, lalu rilis kembali setelah selesai.
         </p>}
         {!roster.metadataConfigured && <p className="rounded-md border p-3 text-sm">Data resmi penerbit dan dokumen belum dikonfigurasi. Nomor tetap dapat dikelola sebelum rilis, tetapi dokumen belum siap diakses.</p>}
         <div className="grid gap-2 text-sm sm:grid-cols-3">
@@ -688,6 +749,66 @@ function IssuanceScope({ batch, program }: { batch: Option; program: Option }) {
           </div>
         )}
       </>}
+
+      {/* Modal Konfirmasi Rilis / Tarik Rilis Sertifikat */}
+      {releaseConfirm && roster && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="cert-release-modal-title"
+        >
+          <div className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-2xl space-y-4">
+            <div className="flex items-start gap-3 border-b border-border pb-3">
+              <div className="rounded-lg bg-amber-500/10 p-2 text-amber-600">
+                <ShieldAlert className="h-5 w-5" />
+              </div>
+              <div className="flex-1">
+                <h4 id="cert-release-modal-title" className="text-base font-semibold text-foreground">
+                  {releaseConfirm === "release" ? "Rilis Sertifikat Program?" : "Tarik Rilis Sertifikat Program?"}
+                </h4>
+                <p className="text-xs text-muted-foreground">{batch.name} — {program.name}</p>
+              </div>
+              <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => setReleaseConfirm(null)} aria-label="Tutup modal">
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+            {releaseConfirm === "release" ? (
+              <div className="space-y-2 text-sm text-muted-foreground">
+                <p>
+                  Merilis sertifikat akan menerbitkan dokumen bagi mentee yang memenuhi syarat (<strong>NIM terisi</strong>, <strong>nomor tersinkron</strong>, <strong>logbook Bulan 1–4 Accepted</strong>, dan <strong>nilai Massive lengkap</strong> untuk Kelulusan).
+                </p>
+                <p className="text-xs">
+                  Status saat ini: NIM <strong>{nimSummary.filled}/{roster.rows.length}</strong> · Kelulusan <strong>{roster.summary.kelulusan.synced}/{roster.rows.length}</strong> · Magang <strong>{roster.summary.magang.synced}/{roster.rows.length}</strong> tersinkron.
+                </p>
+                <p className="text-xs text-amber-700 dark:text-amber-400">
+                  Selama rilis aktif, NIM dan nomor sertifikat terkunci dari perubahan. Pastikan Transkrip (Micro) program ini sudah dirilis terlebih dahulu.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2 text-sm text-muted-foreground">
+                <p>
+                  Menarik rilis akan mengunci sementara akses Sertifikat Kelulusan dan Magang seluruh mentee pada <strong>{program.name}</strong> agar Admin dapat mengedit NIM/nomor dan melakukan Sync ulang.
+                </p>
+                <p className="text-xs">
+                  Nomor resmi dan draft yang sudah tersimpan tidak akan terhapus. Setelah selesai koreksi, klik <strong>Rilis Sertifikat</strong> kembali.
+                </p>
+              </div>
+            )}
+            <div className="flex items-center justify-end gap-2 border-t border-border pt-3">
+              <Button type="button" variant="outline" disabled={busy} onClick={() => setReleaseConfirm(null)}>Batal</Button>
+              <Button
+                type="button"
+                variant={releaseConfirm === "withdraw" ? "destructive" : "default"}
+                disabled={busy}
+                onClick={() => void handleToggleReleaseCertificate()}
+              >
+                {busy ? "Memproses…" : releaseConfirm === "release" ? "Ya, Rilis Sertifikat" : "Ya, Tarik Rilis"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Modal Input NIM & Nomor Sertifikat */}
       {modal && (
