@@ -1,6 +1,7 @@
 "use client";
 
 import { API_BASE_URL } from "@/lib/config";
+import { canEditGrade, rubricGrade, filterGradeStudents, gradeStudentPage } from "@/lib/assessment-gradebook";
 
 import Link from "next/link";
 import React, { useState, useEffect, useMemo, useRef } from "react";
@@ -34,6 +35,9 @@ interface MentorAssessmentViewProps {
   competencies: CompetencyItem[];
   rubrikAssessments?: any[];
   allStudents: any[];
+  legacyStudentIds?: string[];
+  rosterStatus?: "loading" | "error" | "ready" | "unselected";
+  onRetryRoster?: () => void;
   onOpenAddProgramCompetency?: () => void;
   onOpenAddCompetency: () => void;
   onOpenAddRubrikAssessment?: () => void;
@@ -45,7 +49,7 @@ interface MentorAssessmentViewProps {
   setEditingRubrikAssessment?: (ra: any) => void;
   handleDeleteRubrikAssessment?: (id: string) => void;
   setEditingWeightRubrikAssessment?: (ra: any) => void;
-  calculateCompetencyScore: (studentId: string, compId: string) => number;
+  calculateCompetencyScore: (studentId: string, compId: string) => number | null;
   externalScores?: any[];
   activeSubTab?: "rubric" | "assessment";
   activeRubrikTab?: string;
@@ -74,6 +78,9 @@ export function MentorAssessmentView({
   competencies,
   rubrikAssessments = [],
   allStudents,
+  legacyStudentIds,
+  rosterStatus = "ready",
+  onRetryRoster,
   onOpenAddProgramCompetency,
   onOpenAddCompetency,
   onOpenAddRubrikAssessment,
@@ -157,16 +164,7 @@ export function MentorAssessmentView({
   }, [activeSubTab]);
 
   const filteredAndSortedStudents = useMemo(() => {
-    let result = [...allStudents];
-    if (searchQuery) {
-      result = result.filter(s => s.name?.toLowerCase().includes(searchQuery.toLowerCase()));
-    }
-    result.sort((a, b) => {
-      const nameA = a.name || "";
-      const nameB = b.name || "";
-      return sortOrder === "asc" ? nameA.localeCompare(nameB) : nameB.localeCompare(nameA);
-    });
-    return result;
+    return filterGradeStudents(allStudents, searchQuery, sortOrder);
   }, [allStudents, searchQuery, sortOrder]);
 
   const [currentPage, setCurrentPage] = useState(1);
@@ -177,8 +175,7 @@ export function MentorAssessmentView({
   }, [searchQuery, sortOrder, selectedProgramId, assessmentTab]);
 
   const paginatedStudents = useMemo(() => {
-    const start = (currentPage - 1) * ITEMS_PER_PAGE;
-    return filteredAndSortedStudents.slice(start, start + ITEMS_PER_PAGE);
+    return gradeStudentPage(filteredAndSortedStudents, currentPage, ITEMS_PER_PAGE);
   }, [filteredAndSortedStudents, currentPage]);
 
   const [directScoreModal, setDirectScoreModal] = useState({
@@ -211,56 +208,10 @@ export function MentorAssessmentView({
     return Math.min(100, val);
   };
 
-  // Calculate score for a RubrikAssessment item
-  const calculateRAScore = (studentId: string, ra: any): number => {
-    if (!ra) return 65;
+  const canEditStudent = (studentId: string) => canEditGrade(studentId, legacyStudentIds, isReadOnly);
+  const hasLegacyDefaults = (studentId: string) => legacyStudentIds === undefined || legacyStudentIds.includes(studentId);
+  const calculateRAScore = (studentId: string, ra: any) => rubricGrade(studentId, ra, rubrikAssessments, externalScores, competencyScores, calculateCompetencyScore, hasLegacyDefaults(studentId));
 
-    // 1. Check imported external score
-    if (externalScores && externalScores.length > 0) {
-      const ext = externalScores.find(
-        (s) => s.studentId === studentId && s.rubrikAssessmentId === ra.id
-      );
-      if (ext && ext.score !== undefined && ext.score !== null) {
-        return ensureMinScore(parseFloat(ext.score) || 65);
-      }
-    }
-
-    let total = 0;
-    let hasComponents = false;
-
-    // 2. Weighted competencies
-    if (ra.competencies && Array.isArray(ra.competencies) && ra.competencies.length > 0) {
-      hasComponents = true;
-      for (const item of ra.competencies) {
-        const directMatch = competencyScores.find(
-          (cs: { studentId: string; competencyId: string; score: number }) =>
-            cs.studentId === studentId &&
-            cs.competencyId === item.competencyId,
-        );
-        const compScore = directMatch !== undefined ? directMatch.score : calculateCompetencyScore(studentId, item.competencyId);
-        const weight = parseFloat(item.weight) || 0;
-        total += compScore * weight;
-      }
-    }
-
-    // 3. Weighted sub-assessments
-    if (ra.subAssessments && Array.isArray(ra.subAssessments) && ra.subAssessments.length > 0) {
-      hasComponents = true;
-      for (const subItem of ra.subAssessments) {
-        const targetRa = rubrikAssessments.find((r) => r.id === subItem.assessmentId);
-        if (targetRa) {
-          const subScore = calculateRAScore(studentId, targetRa);
-          const weight = parseFloat(subItem.weight) || 0;
-          total += subScore * weight;
-        }
-      }
-    }
-
-    if (!hasComponents) return 65;
-    return ensureMinScore(total);
-  };
-
-  // ── TAB RUBRIK PENILAIAN ──
   if (activeSubTab === "rubric") {
     return (
       <div className="space-y-6 font-sans">
@@ -711,6 +662,7 @@ export function MentorAssessmentView({
       const att = attendanceScores?.[student.id];
       const details = phase === "Micro" ? att?.microDetails : att?.massiveDetails;
       const phaseScore = phase === "Micro" ? att?.microScore : att?.massiveScore;
+      if (!hasLegacyDefaults(student.id) && (column.source === "attendance" ? phaseScore == null : details?.oncamScore == null)) return { value: "—", title: "Belum ada data nilai" };
       const finalScore = column.source === "attendance"
         ? (phaseScore !== undefined ? phaseScore : 65.0)
         : (details?.oncamScore !== undefined ? details.oncamScore : 65.0);
@@ -724,12 +676,13 @@ export function MentorAssessmentView({
     }
     if (column.source === "rubric") {
       const score = calculateRAScore(student.id, column.rubric);
-      return { value: ensureMinScore(score).toFixed(1), title: "" };
+      return { value: score === null ? "—" : ensureMinScore(score).toFixed(1), title: score === null ? "Belum ada data nilai" : "" };
     }
     const directMatch = competencyScores.find(s => s.studentId === student.id && s.competencyId === column.competency.id);
-    const finalScore: number = directMatch !== undefined ? directMatch.score : calculateCompetencyScore(student.id, column.competency.id);
+    const sourceScore = directMatch?.score ?? calculateCompetencyScore(student.id, column.competency.id);
+    const finalScore = sourceScore ?? (hasLegacyDefaults(student.id) ? 65 : null);
     const pendingScore = pendingScores[`${student.id}:${column.competency.id}`];
-    return { value: pendingScore !== undefined ? pendingScore.toFixed(1) : ensureMinScore(finalScore).toFixed(1), score: finalScore, title: "Dobel klik untuk menginput/mengubah nilai secara langsung" };
+    return { value: pendingScore !== undefined ? pendingScore.toFixed(1) : (finalScore === null ? "—" : ensureMinScore(finalScore).toFixed(1)), score: finalScore, title: canEditStudent(student.id) ? "Dobel klik untuk menginput/mengubah nilai secara langsung" : "Hanya baca" };
   };
 
   const activeColumns = getColumns(assessmentTab);
@@ -766,6 +719,7 @@ export function MentorAssessmentView({
       const [studentId, competencyId] = key.split(":");
       return { studentId, competencyId, score };
     });
+    if (cells.some(cell => !canEditStudent(cell.studentId))) { cancelPendingScores(); return; }
     try {
       await onSaveDirectScoresBulk(cells);
       setPendingScores({});
@@ -820,7 +774,7 @@ export function MentorAssessmentView({
         row.split("\t").forEach((rawValue, colOffset) => {
           const student = paginatedStudents[start.row + rowOffset];
           const column = activeColumns[start.col + colOffset];
-          if (!student || !column || column.kind !== "editable") {
+          if (!student || !canEditStudent(student.id) || !column || column.kind !== "editable") {
             skipped++;
             return;
           }
@@ -914,7 +868,7 @@ export function MentorAssessmentView({
     if (!selectedCell) return;
     const student = paginatedStudents[selectedCell.row];
     const column = activeColumns[selectedCell.col];
-    if (student && column?.source === "competency") {
+    if (student && canEditStudent(student.id) && column?.source === "competency") {
       const cell = getCellData(student, column, assessmentTab);
       setDirectScoreModal({
         isOpen: true,
@@ -1109,7 +1063,7 @@ export function MentorAssessmentView({
               </TabsList>
 
               <div className="flex flex-wrap items-center gap-2">
-                {!isReadOnly && (
+                {!isReadOnly && (legacyStudentIds === undefined || legacyStudentIds.length > 0) && (
                   <>
                     <input
                       type="file"
@@ -1226,7 +1180,7 @@ export function MentorAssessmentView({
                         {filteredAndSortedStudents.length === 0 ? (
                           <tr>
                             <td colSpan={columns.length} className="px-4 py-8 text-center text-muted-foreground">
-                              Belum ada mentee yang terdaftar atau cocok dengan pencarian.
+                              {rosterStatus === "loading" ? <span role="status">Memuat tabel penilaian...</span> : rosterStatus === "error" ? <span role="alert">Gagal memuat tabel penilaian. <button type="button" onClick={onRetryRoster} className="underline">Coba lagi</button></span> : rosterStatus === "unselected" ? "Pilih program dan batch untuk melihat penilaian." : "Belum ada mentee yang terdaftar atau cocok dengan pencarian."}
                             </td>
                           </tr>
                         ) : (
@@ -1256,11 +1210,11 @@ export function MentorAssessmentView({
                                     key={column.key}
                                     data-cell-key={cellKey(row, col)}
                                     data-selected={selected || undefined}
-                                    className={`px-4 py-3 transition-colors ${cellClassName} ${backgroundClassName} ${column.kind === "editable" ? "cursor-pointer" : "cursor-cell"}`}
+                                    className={`px-4 py-3 transition-colors ${cellClassName} ${backgroundClassName} ${column.kind === "editable" && canEditStudent(student.id) ? "cursor-pointer" : "cursor-cell"}`}
                                     title={hasPendingScore ? "Belum disimpan, tekan Simpan" : cell.title}
                                     onMouseDown={handleCellMouseDown}
                                     onMouseMove={handleCellMouseMove}
-                                    onDoubleClick={column.kind === "editable" ? handleCellDoubleClick : undefined}
+                                    onDoubleClick={column.kind === "editable" && canEditStudent(student.id) ? handleCellDoubleClick : undefined}
                                   >
                                     {column.source === "mentee" ? (
                                       <>
@@ -1513,7 +1467,7 @@ export function MentorAssessmentView({
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     const val = parseFloat(directScoreModal.scoreInput);
-                    if (!isNaN(val)) {
+                    if (!isNaN(val) && canEditStudent(directScoreModal.studentId)) {
                       handleSaveDirectCompetencyScore?.(directScoreModal.studentId, directScoreModal.compId, val);
                       setDirectScoreModal({ ...directScoreModal, isOpen: false });
                     }
@@ -1537,7 +1491,7 @@ export function MentorAssessmentView({
                 size="sm"
                 onClick={() => {
                   const val = parseFloat(directScoreModal.scoreInput);
-                  if (!isNaN(val)) {
+                  if (!isNaN(val) && canEditStudent(directScoreModal.studentId)) {
                     handleSaveDirectCompetencyScore?.(directScoreModal.studentId, directScoreModal.compId, val);
                     setDirectScoreModal({ ...directScoreModal, isOpen: false });
                   }

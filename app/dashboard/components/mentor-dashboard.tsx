@@ -43,7 +43,7 @@ import { CompetencyItem, MentorClass, MentorDashboardProps } from "./mentor/type
 import { MentorClassesView } from "./mentor/mentor-classes-view";
 import { MentorStudentsView } from "./mentor/mentor-students-view";
 import { MentorAssessmentView } from "./mentor/mentor-assessment-view";
-import { MentorProgramMentees } from "./mentor/mentor-program-mentees";
+import { assignmentGrade, watchAssessmentGradebook, type AssessmentGradebook } from "@/lib/assessment-gradebook";
 import { ManageClassLinksModal } from "./admin/modals/manage-class-links-modal";
 import { MentorProfileSettings } from "./mentor/mentor-profile-settings";
 import { MentorPastBatches } from "./mentor/mentor-past-batches";
@@ -62,30 +62,29 @@ const MENTOR_QUOTES = [
   "Pengajaran yang hebat tidak hanya menyampaikan materi, tetapi juga menumbuhkan rasa percaya diri.",
 ];
 
-type RecapStudent = {
-  id: string;
-  programId?: string | null;
-  name?: string | null;
-  email?: string | null;
-};
-
-type RecapClass = {
-  id: string;
-  programId?: string | null;
-  enrolledStudents?: RecapStudent[];
-};
-
 export function MentorDashboard({ profile, onProfileUpdate }: MentorDashboardProps) {
   const [randomQuote] = useState(() => MENTOR_QUOTES[Math.floor(Math.random() * MENTOR_QUOTES.length)]);
   const [classes, setClasses] = useState<MentorClass[]>([]);
-  const [recapClasses, setRecapClasses] = useState<RecapClass[]>([]);
-  const [, setIsRecapClassesLoading] = useState(false);
+  const [gradebookState, setGradebookState] = useState<{ key: string; data?: AssessmentGradebook; error?: string }>();
+  const [gradebookRevision, setGradebookRevision] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState("classes");
   const [selectedClassId, setSelectedClassId] = useState<string | null>(null);
   const [isManageClassLinksModalOpen, setIsManageClassLinksModalOpen] = useState(false);
   const [selectedProgramId, setSelectedProgramId] = useState<string | null>(null);
+
+  const assessmentProgramId = selectedProgramId || classes[0]?.program?.id;
+  const assessmentBatchId = (
+    classes.find(c => c.id === selectedClassId && (!assessmentProgramId || c.programId === assessmentProgramId)) ||
+    classes.find(c => c.programId === assessmentProgramId) ||
+    classes[0]
+  )?.batchId;
+  const assessmentKey = JSON.stringify([assessmentBatchId, assessmentProgramId]);
+  const assessmentScope = useRef(assessmentKey);
+  assessmentScope.current = assessmentKey;
+  const gradebook = gradebookState?.key === assessmentKey ? gradebookState.data : undefined;
+  const refreshGradebook = () => setGradebookRevision(value => value + 1);
 
   const uniquePrograms = Array.from(new Map(
     classes.filter(c => c.program).map(c => [c.program!.id, c.program!])
@@ -530,14 +529,16 @@ export function MentorDashboard({ profile, onProfileUpdate }: MentorDashboardPro
       fetchCompetencies(selectedProgramId);
       fetchProgramCompetencies(selectedProgramId || undefined);
       fetchRubrikAssessments(selectedProgramId);
-      fetchExternalScores(selectedProgramId);
-      fetchCompetencyScores(selectedProgramId);
+      if (activeTab !== "assessment") {
+        fetchExternalScores(selectedProgramId);
+        fetchCompetencyScores(selectedProgramId);
+      }
       const targetBatchId = classes.find((c) => c.programId === selectedProgramId)?.batchId || classes[0]?.batchId;
-      if (targetBatchId) {
+      if (targetBatchId && activeTab !== "assessment") {
         fetchAttendanceScores(targetBatchId);
       }
     }
-  }, [selectedProgramId, classes]);
+  }, [selectedProgramId, classes, activeTab]);
 
   const fetchCompetencies = async (programId?: string) => {
     void fetch(`${API_BASE_URL}/classes/competencies?scope=all`, {
@@ -672,6 +673,7 @@ export function MentorDashboard({ profile, onProfileUpdate }: MentorDashboardPro
         toast.success("Rentang tanggal phase berhasil disimpan!");
         setIsPhaseDatesModalOpen(false);
         fetchAttendanceScores(targetBatchId);
+        refreshGradebook();
       } else {
         toast.error("Gagal menyimpan tanggal phase.");
       }
@@ -682,17 +684,19 @@ export function MentorDashboard({ profile, onProfileUpdate }: MentorDashboardPro
   };
 
   const handleSaveDirectCompetencyScore = async (studentId: string, competencyId: string, score: number) => {
+    if (!gradebook || gradebook.isReadOnly || !gradebook.legacyStudentIds.includes(studentId)) return;
     try {
       const res = await fetch(`${API_BASE_URL}/classes/competencies/scores`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ studentId, competencyId, score }),
+        body: JSON.stringify({ studentId, competencyId, score, batchId: assessmentBatchId, programId: assessmentProgramId }),
         credentials: "include",
       });
       if (res.ok) {
         toast.success("Nilai berhasil disimpan!");
-        const progId = selectedProgramId || classes[0]?.program?.id;
-        fetchCompetencyScores(progId);
+        refreshGradebook();
+      } else {
+        toast.error("Gagal menyimpan nilai.");
       }
     } catch (err) {
       console.error(err);
@@ -702,18 +706,19 @@ export function MentorDashboard({ profile, onProfileUpdate }: MentorDashboardPro
 
   const handleSaveDirectScoresBulk = async (cells: { studentId: string; competencyId: string; score: number }[]) => {
     if (!cells.length) return;
+    if (!gradebook || gradebook.isReadOnly || cells.some(cell => !gradebook.legacyStudentIds.includes(cell.studentId))) throw new Error("Siswa di luar cakupan penilaian.");
     const toastOptions = { id: "mentor-assessment-bulk" };
     try {
       const res = await fetch(`${API_BASE_URL}/classes/competencies/scores/bulk`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ scores: cells }),
+        body: JSON.stringify({ scores: cells, batchId: assessmentBatchId, programId: assessmentProgramId }),
       });
       if (res.ok) {
         const result: { saved: number; skipped: number } = await res.json();
         toast.success(`${result.saved} nilai tersimpan${result.skipped ? `, ${result.skipped} dilewati` : ""}`, toastOptions);
-        await fetchCompetencyScores(selectedProgramId || classes[0]?.program?.id);
+        refreshGradebook();
         return;
       }
       if (res.status !== 404 && res.status !== 405) {
@@ -733,7 +738,7 @@ export function MentorDashboard({ profile, onProfileUpdate }: MentorDashboardPro
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "include",
-          body: JSON.stringify({ studentId, competencyId, score }),
+          body: JSON.stringify({ studentId, competencyId, score, batchId: assessmentBatchId, programId: assessmentProgramId }),
         });
         if (res.ok) successes++;
         else failures++;
@@ -741,7 +746,7 @@ export function MentorDashboard({ profile, onProfileUpdate }: MentorDashboardPro
         failures++;
       }
     }
-    await fetchCompetencyScores(selectedProgramId || classes[0]?.program?.id);
+    refreshGradebook();
     const message = `${successes} nilai tersimpan${failures ? `, ${failures} gagal` : ""}`;
     // The assessment view adds its skipped-cell count to this same toast.
     if (failures) {
@@ -752,6 +757,8 @@ export function MentorDashboard({ profile, onProfileUpdate }: MentorDashboardPro
   };
 
   const handleImportCSV = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!gradebook || gradebook.isReadOnly || !gradebook.legacyStudentIds.length) return;
+    const importScope = assessmentKey;
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -761,6 +768,7 @@ export function MentorDashboard({ profile, onProfileUpdate }: MentorDashboardPro
       skipEmptyLines: true,
       complete: async (results) => {
         try {
+          if (assessmentScope.current !== importScope) return;
           const data = results.data as any[];
           const fields = results.meta.fields || [];
 
@@ -771,8 +779,8 @@ export function MentorDashboard({ profile, onProfileUpdate }: MentorDashboardPro
             const fieldLower = field.trim().toLowerCase();
             if (["email", "nama", "name"].includes(fieldLower)) continue;
 
-            const ra = rubrikAssessments.find((r) => r.name.trim().toLowerCase() === fieldLower);
-            const comp = competencies.find((c) => c.name.trim().toLowerCase() === fieldLower);
+            const ra = gradebook.rubrikAssessments.find((r) => r.name.trim().toLowerCase() === fieldLower);
+            const comp = gradebook.competencies.find((c) => c.name.trim().toLowerCase() === fieldLower);
 
             if (ra) {
               matchedColumns.push({ header: field, type: "rubrik", id: ra.id, name: ra.name });
@@ -786,6 +794,7 @@ export function MentorDashboard({ profile, onProfileUpdate }: MentorDashboardPro
           if (missingColumns.length > 0) {
             setSmartImportData({
               isOpen: true,
+              scope: importScope,
               data,
               matchedColumns,
               missingColumns: missingColumns.map((col) => ({ name: col, category: "Technical" })),
@@ -814,6 +823,10 @@ export function MentorDashboard({ profile, onProfileUpdate }: MentorDashboardPro
   };
 
   const executeSmartImport = async (data: any[], matchedColumns: any[], newColumns: any[]) => {
+    if (!gradebook || gradebook.isReadOnly || !gradebook.legacyStudentIds.length || (smartImportData?.scope && smartImportData.scope !== assessmentKey)) {
+      toast.error("Pilihan program/batch berubah atau penilaian tidak diizinkan.");
+      return;
+    }
     try {
       const scoresToImport: any[] = [];
       for (const row of data) {
@@ -849,17 +862,14 @@ export function MentorDashboard({ profile, onProfileUpdate }: MentorDashboardPro
       const res = await fetch(`${API_BASE_URL}/classes/programs/${progId}/smart-import-scores`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ newColumns, scores: scoresToImport }),
+        body: JSON.stringify({ batchId: assessmentBatchId, newColumns, scores: scoresToImport }),
         credentials: "include",
       });
 
       if (res.ok) {
         const resData = await res.json();
         toast.success(`Berhasil mengimpor ${resData.importedCount} nilai.`);
-        fetchCompetencies(progId);
-        fetchRubrikAssessments(progId);
-        fetchExternalScores(progId);
-        fetchCompetencyScores(progId);
+        refreshGradebook();
         setSmartImportData(null);
       } else {
         toast.error("Gagal mengimpor nilai dari CSV.");
@@ -1272,33 +1282,12 @@ export function MentorDashboard({ profile, onProfileUpdate }: MentorDashboardPro
   };
 
   useEffect(() => {
-    const fetchRecapClasses = async (batchId: string) => {
-      if (!batchId) return;
-      setIsRecapClassesLoading(true);
-      try {
-        const res = await fetch(`${API_BASE_URL}/classes/batches/${batchId}/recap-classes`, {
-          headers: { Accept: "application/json" },
-          credentials: "include",
-        });
-        if (res.ok) {
-          const data = await res.json();
-          setRecapClasses(Array.isArray(data) ? data : []);
-        } else {
-          setRecapClasses([]);
-        }
-      } catch (err) {
-        console.error("Gagal memuat kelas rekap:", err);
-        setRecapClasses([]);
-      } finally {
-        setIsRecapClassesLoading(false);
-      }
-    };
-
-    if (activeTab === "assessment") {
-      const batchId = classes.find(c => c.id === selectedClassId)?.batchId ?? classes[0]?.batchId;
-      if (batchId) fetchRecapClasses(batchId);
-    }
-  }, [activeTab, selectedClassId, classes]);
+    if (activeTab !== "assessment" || !assessmentBatchId || !assessmentProgramId || assessmentProgramId === "all") return;
+    setGradebookState({ key: assessmentKey });
+    return watchAssessmentGradebook(API_BASE_URL, assessmentBatchId, assessmentProgramId,
+      data => setGradebookState({ key: assessmentKey, data }),
+      () => setGradebookState({ key: assessmentKey, error: "Gagal memuat tabel penilaian. Silakan coba lagi." }));
+  }, [activeTab, assessmentBatchId, assessmentProgramId, assessmentKey, gradebookRevision]);
 
   const handleSuspendStudent = async () => {
     if (!selectedStudentForSuspend) return;
@@ -1369,24 +1358,6 @@ export function MentorDashboard({ profile, onProfileUpdate }: MentorDashboardPro
     }
     return acc;
   }, []);
-
-  const recapStudents: RecapStudent[] = (() => {
-    const effectiveProgramId = selectedProgramId || classes[0]?.program?.id;
-    const source: RecapStudent[] =
-      recapClasses.length > 0
-        ? recapClasses
-            .filter((cls) => cls.programId === effectiveProgramId)
-            .flatMap((cls) => cls.enrolledStudents ?? [])
-        : (allStudents as RecapStudent[]).filter(
-            (student) => !student.programId || student.programId === effectiveProgramId
-          );
-    const seen = new Set<string>();
-    return source.filter((student) => {
-      if (!student?.id || seen.has(student.id)) return false;
-      seen.add(student.id);
-      return true;
-    });
-  })();
 
   const totalMaterials = activeClasses.reduce((acc, cls) => acc + (cls.materials?.length || 0), 0);
   const totalAssignments = activeClasses.reduce((acc, cls) => acc + (cls.assignments?.length || 0), 0);
@@ -1991,20 +1962,18 @@ export function MentorDashboard({ profile, onProfileUpdate }: MentorDashboardPro
 
         {/* ── TAB ASSESSMENT (GRADEBOOK) ── */}
         <TabsContent value="assessment" className="space-y-6">
-          {activeTab === "assessment" && (
-            <MentorProgramMentees
-              key={JSON.stringify([selectedCls?.batchId, selectedProgramId || classes[0]?.program?.id])}
-              batchId={selectedCls?.batchId}
-              programId={selectedProgramId || classes[0]?.program?.id}
-            />
-          )}
           <MentorAssessmentView
-            programCompetencies={programCompetencies}
+            key={assessmentKey}
+            rosterStatus={!assessmentBatchId || !assessmentProgramId || assessmentProgramId === "all" ? "unselected" : gradebookState?.key === assessmentKey && gradebookState.error ? "error" : gradebook ? "ready" : "loading"}
+            onRetryRoster={refreshGradebook}
+            legacyStudentIds={gradebook?.legacyStudentIds || []}
+            isReadOnly={!gradebook || gradebook.isReadOnly}
+            programCompetencies={gradebook?.programCompetencies || []}
             fetchProgramCompetencies={() => fetchProgramCompetencies(selectedProgramId || undefined)}
             activeSubTab="assessment"
-            competencies={competencies}
-            rubrikAssessments={rubrikAssessments}
-            allStudents={recapStudents}
+            competencies={gradebook?.competencies || []}
+            rubrikAssessments={gradebook?.rubrikAssessments || []}
+            allStudents={gradebook?.students || []}
             onOpenAddCompetency={() => setIsAddCompetencyModalOpen(true)}
             onOpenAddRubrikAssessment={() => setIsAddRubrikAssessmentModalOpen(true)}
             setEditingCompetency={setEditingCompetency}
@@ -2013,8 +1982,8 @@ export function MentorDashboard({ profile, onProfileUpdate }: MentorDashboardPro
             setEditingRubrikAssessment={setEditingRubrikAssessment}
             handleDeleteRubrikAssessment={handleDeleteRubrikAssessment}
             setEditingWeightRubrikAssessment={setEditingWeightRubrikAssessment}
-            calculateCompetencyScore={calculateCompetencyScore}
-            externalScores={externalScores}
+            calculateCompetencyScore={(studentId, compId) => assignmentGrade(studentId, compId, gradebook?.competencies || [], gradebook?.assignments || [], weightUpdates)}
+            externalScores={gradebook?.externalScores || []}
             activeRubrikTab={activeRubrikTab}
             setActiveRubrikTab={setActiveRubrikTab}
             uniquePrograms={uniquePrograms}
@@ -2025,11 +1994,11 @@ export function MentorDashboard({ profile, onProfileUpdate }: MentorDashboardPro
             isImportingCSV={isImportingCSV}
             isTranscriptReleased={selectedCls?.isTranscriptReleased}
             isCertificateReleased={selectedCls?.isCertificateReleased}
-            attendanceScores={attendanceScores}
-            competencyScores={competencyScores}
+            attendanceScores={gradebook?.attendanceScores || {}}
+            competencyScores={gradebook?.competencyScores || []}
             handleSaveDirectCompetencyScore={handleSaveDirectCompetencyScore}
             onSaveDirectScoresBulk={handleSaveDirectScoresBulk}
-            phaseDates={phaseDates}
+            phaseDates={gradebook?.phaseDates}
             setIsPhaseDatesModalOpen={setIsPhaseDatesModalOpen}
           />
         </TabsContent>
