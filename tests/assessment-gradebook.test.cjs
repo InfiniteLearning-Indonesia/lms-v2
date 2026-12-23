@@ -110,6 +110,24 @@ test('double click and paste retain legacy eligibility and skip newly visible ro
   assert.equal(nodes(rows(readOnly)[0], cell => cell.type === 'td').at(-1).props.onDoubleClick, undefined);
 });
 
+test('editableStudentIds enables double click and paste for assigned mentors while keeping CSV import hidden when legacyStudentIds is empty', async () => {
+  global.HTMLElement = class HTMLElement {};
+  Object.defineProperty(global, 'navigator', { configurable: true, value: { clipboard: { readText: async () => '88\n89' } } });
+  const harness = tableHarness({ legacyStudentIds: [], editableStudentIds: students.map(s => s.id) });
+  let tree = harness.render();
+  assert.equal(nodes(tree, node => node.type === 'input' && node.props.type === 'file').length, 0);
+  const cells = rows(tree).map(row => nodes(row, cell => cell.type === 'td').at(-1));
+  assert.equal(typeof cells[0].props.onDoubleClick, 'function');
+  const rootKeyHandler = nodes(tree, node => typeof node.props?.onKeyDown === 'function')[0];
+  rootKeyHandler.props.onKeyDown({ target: {}, ctrlKey: true, key: 'v', preventDefault() {} });
+  await new Promise(resolve => setImmediate(resolve));
+  tree = harness.render();
+  button(tree, 'Simpan').props.onClick();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(harness.saved[0].length, 2);
+  assert.deepEqual(harness.saved[0].map(cell => cell.studentId), ['student-0', 'student-1']);
+});
+
 test('Initial/Final formulas, imported precedence, shared assignment deduplication, and absent data', () => {
   const assignments = [{ id: 'a', competency: 'Syllabus', weight: 1, submissions: [{ studentId: 'student-63', score: 89 }] }];
   assert.equal(grade.assignmentGrade('student-63', 'comp', [{ id: 'comp', name: 'Syllabus' }], [...assignments, ...assignments]), 89);

@@ -10,6 +10,7 @@ export type AssessmentGradebook = {
   batchId: string;
   students: GradeStudent[];
   legacyStudentIds: string[];
+  editableStudentIds?: string[];
   isReadOnly: boolean;
   competencies: any[];
   programCompetencies: any[];

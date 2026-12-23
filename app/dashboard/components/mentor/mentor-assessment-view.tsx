@@ -36,6 +36,7 @@ interface MentorAssessmentViewProps {
   rubrikAssessments?: any[];
   allStudents: any[];
   legacyStudentIds?: string[];
+  editableStudentIds?: string[];
   rosterStatus?: "loading" | "error" | "ready" | "unselected";
   onRetryRoster?: () => void;
   onOpenAddProgramCompetency?: () => void;
@@ -79,6 +80,7 @@ export function MentorAssessmentView({
   rubrikAssessments = [],
   allStudents,
   legacyStudentIds,
+  editableStudentIds,
   rosterStatus = "ready",
   onRetryRoster,
   onOpenAddProgramCompetency,
@@ -209,7 +211,7 @@ export function MentorAssessmentView({
     return Math.min(100, val);
   };
 
-  const canEditStudent = (studentId: string) => canEditGrade(studentId, legacyStudentIds, isReadOnly);
+  const canEditStudent = (studentId: string) => canEditGrade(studentId, editableStudentIds ?? legacyStudentIds, isReadOnly);
   const calculateRAScore = (studentId: string, ra: any) => rubricGrade(studentId, ra, rubrikAssessments, externalScores, competencyScores, calculateCompetencyScore, true);
 
   if (activeSubTab === "rubric") {

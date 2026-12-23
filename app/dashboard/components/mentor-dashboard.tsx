@@ -84,6 +84,7 @@ export function MentorDashboard({ profile, onProfileUpdate }: MentorDashboardPro
   const assessmentScope = useRef(assessmentKey);
   assessmentScope.current = assessmentKey;
   const gradebook = gradebookState?.key === assessmentKey ? gradebookState.data : undefined;
+  const directEditableStudentIds = gradebook?.editableStudentIds ?? gradebook?.legacyStudentIds ?? [];
   const refreshGradebook = () => setGradebookRevision(value => value + 1);
 
   const uniquePrograms = Array.from(new Map(
@@ -684,7 +685,7 @@ export function MentorDashboard({ profile, onProfileUpdate }: MentorDashboardPro
   };
 
   const handleSaveDirectCompetencyScore = async (studentId: string, competencyId: string, score: number) => {
-    if (!gradebook || gradebook.isReadOnly || !gradebook.legacyStudentIds.includes(studentId)) return;
+    if (!gradebook || gradebook.isReadOnly || !directEditableStudentIds.includes(studentId)) return;
     try {
       const res = await fetch(`${API_BASE_URL}/classes/competencies/scores`, {
         method: "POST",
@@ -706,7 +707,7 @@ export function MentorDashboard({ profile, onProfileUpdate }: MentorDashboardPro
 
   const handleSaveDirectScoresBulk = async (cells: { studentId: string; competencyId: string; score: number }[]) => {
     if (!cells.length) return;
-    if (!gradebook || gradebook.isReadOnly || cells.some(cell => !gradebook.legacyStudentIds.includes(cell.studentId))) throw new Error("Siswa di luar cakupan penilaian.");
+    if (!gradebook || gradebook.isReadOnly || cells.some(cell => !directEditableStudentIds.includes(cell.studentId))) throw new Error("Siswa di luar cakupan penilaian.");
     const toastOptions = { id: "mentor-assessment-bulk" };
     try {
       const res = await fetch(`${API_BASE_URL}/classes/competencies/scores/bulk`, {
@@ -1967,6 +1968,7 @@ export function MentorDashboard({ profile, onProfileUpdate }: MentorDashboardPro
             rosterStatus={!assessmentBatchId || !assessmentProgramId || assessmentProgramId === "all" ? "unselected" : gradebookState?.key === assessmentKey && gradebookState.error ? "error" : gradebook ? "ready" : "loading"}
             onRetryRoster={refreshGradebook}
             legacyStudentIds={gradebook?.legacyStudentIds || []}
+            editableStudentIds={directEditableStudentIds}
             isReadOnly={!gradebook || gradebook.isReadOnly}
             programCompetencies={gradebook?.programCompetencies || []}
             fetchProgramCompetencies={() => fetchProgramCompetencies(selectedProgramId || undefined)}
