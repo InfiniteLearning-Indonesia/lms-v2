@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Lexend_Deca, Inclusive_Sans } from "next/font/google";
+import { Lexend_Deca, Inclusive_Sans, Fredoka, Plus_Jakarta_Sans } from "next/font/google";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
@@ -19,6 +19,20 @@ const inclusiveSans = Inclusive_Sans({
   display: "swap",
 });
 
+const fredoka = Fredoka({
+  variable: "--font-fredoka",
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  display: "swap",
+});
+
+const plusJakartaSans = Plus_Jakarta_Sans({
+  variable: "--font-plus-jakarta",
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: "Infinite Learning",
   description:
@@ -33,7 +47,7 @@ export default function RootLayout({
   return (
     <html
       lang="id"
-      className={`${lexendDeca.variable} ${inclusiveSans.variable} h-full`}
+      className={`${lexendDeca.variable} ${inclusiveSans.variable} ${fredoka.variable} ${plusJakartaSans.variable} h-full`}
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col font-sans antialiased">

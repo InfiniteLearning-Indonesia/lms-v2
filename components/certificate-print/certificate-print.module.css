@@ -1,343 +1,638 @@
 .document {
-  color: #1e293b;
-  font-family: "Plus Jakarta Sans", "Inter", Arial, sans-serif;
+  color: #333333;
+  font-family: var(--font-plus-jakarta), "Plus Jakarta Sans", "Inter", Arial, sans-serif;
+  --cert-blue: #344bcb;
+  --cert-text: #333333;
+  --cert-black: #000000;
+  --cert-border: #8c8c8c;
+  --cert-stripe: #f0f0f0;
+  --cert-divider: #cccccc;
+  --cert-display: var(--font-fredoka), "Fredoka", var(--font-plus-jakarta), Arial, sans-serif;
 }
+
 .sheet {
   position: relative;
   box-sizing: border-box;
-  margin: 0 auto 1.25rem;
+  margin: 0 auto 1.5rem;
   width: 100%;
-  max-width: 297mm;
-  padding: clamp(1rem, 2.6vw, 1.8rem);
-  background: linear-gradient(135deg, #c084fc 0%, #60a5fa 52%, #38bdf8 100%);
-  border-radius: 12px;
+  max-width: 1120px;
+  aspect-ratio: 3509.1836 / 2480;
+  container-type: inline-size;
+  border-radius: 10px;
   overflow: hidden;
-  overflow-wrap: anywhere;
+  box-shadow: 0 10px 32px rgba(15, 23, 42, 0.12);
+  background: linear-gradient(90deg, #986fff 0%, #986fff 16.35%, #0099ff 100%);
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
 }
+
+.templateBg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  display: block;
+  z-index: 0;
+  pointer-events: none;
+  user-select: none;
+}
+
 .panel {
   position: relative;
   z-index: 1;
-  min-height: 100%;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+}
+
+.sheet[data-preview="true"] .panel {
+  position: absolute;
+  inset: 5.6% 4.3%;
+  width: auto;
+  height: auto;
   background: #ffffff;
-  border-radius: 20px;
-  padding: clamp(1.25rem, 3vw, 2.2rem) clamp(1.5rem, 3.5vw, 2.75rem);
-  box-shadow: 0 4px 20px rgba(30, 41, 59, 0.08);
+  border-radius: 5.7cqw;
 }
-.mascotTopRight {
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: clamp(7rem, 18vw, 13.5rem);
-  height: auto;
-  z-index: 2;
-  pointer-events: none;
-}
-.mascotBottomLeft {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: clamp(7rem, 18vw, 13.5rem);
-  height: auto;
-  z-index: 2;
-  pointer-events: none;
-}
+
 .preview {
-  margin: 0 0 1rem;
+  position: absolute;
+  top: 2cqw;
+  left: 0;
+  right: 0;
+  margin: 0;
   color: #812111;
   text-align: center;
+  font-size: 1.1cqw;
   font-weight: 700;
   letter-spacing: 0.08em;
 }
+
+/* ── PAGE 1: COVER SHEET (EXACT OFFICIAL PDF PROPORTIONS) ── */
 .cover {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 7.2cqw 8.5cqw 6.6cqw;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  gap: 0.85rem;
-  min-height: 29rem;
   text-align: center;
 }
+
 .coverHeader {
-  display: grid;
-  justify-items: center;
-  gap: 0.35rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
 }
+
 .logo {
   display: block;
-  margin: 0 auto 0.25rem;
-  width: auto;
-  max-width: min(100%, 9rem);
-  height: 2.6rem;
+  width: 12.6cqw;
+  height: auto;
+  max-height: 5.2cqw;
   object-fit: contain;
+  margin-bottom: 1.5cqw;
 }
+
 .title {
   margin: 0;
-  color: #2d4bb8;
-  font-size: clamp(1.35rem, 3.6vw, 2.5rem);
-  font-weight: 800;
-  letter-spacing: 0.02em;
+  font-family: var(--cert-display);
+  color: var(--cert-blue);
+  font-size: 4.55cqw;
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: 0.015em;
+  white-space: nowrap;
 }
+
 .number {
-  margin: 0;
-  font-size: 0.85rem;
-  color: #334155;
+  margin: 0.55cqw 0 0;
+  font-size: 1.22cqw;
+  line-height: 1.3;
+  color: var(--cert-text);
+  font-weight: 400;
 }
-.recipient {
-  display: grid;
-  justify-items: center;
-  gap: 0.3rem;
-  width: 100%;
-}
-.presentTo {
-  margin: 0;
-  font-size: 0.78rem;
+
+.number strong {
+  color: var(--cert-black);
   font-weight: 700;
-  letter-spacing: 0.06em;
-  color: #334155;
 }
-.recipient h2 {
+
+.recipient {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  margin-top: 0.6cqw;
+}
+
+.presentTo {
+  margin: 0 0 0.7cqw;
+  font-size: 1.38cqw;
+  font-weight: 700;
+  letter-spacing: 0.015em;
+  color: var(--cert-text);
+}
+
+.recipientName,
+.recipientNameLong {
   margin: 0;
-  color: #2d4bb8;
-  font-size: clamp(1.25rem, 3.2vw, 2.1rem);
-  font-weight: 800;
+  font-family: var(--cert-display);
+  color: var(--cert-blue);
+  font-weight: 600;
+  line-height: 1.1;
+  max-width: 78cqw;
+  overflow-wrap: break-word;
 }
+
+.recipientName {
+  font-size: 4.2cqw;
+}
+
+.recipientNameLong {
+  font-size: 3.35cqw;
+}
+
 .recipientMeta {
-  margin: 0;
-  font-size: 0.85rem;
-  color: #475569;
+  margin: 0.55cqw 0 0;
+  font-size: 1.38cqw;
+  line-height: 1.3;
+  color: var(--cert-text);
+  font-weight: 500;
+  max-width: 74cqw;
 }
+
 .divider {
-  width: min(75%, 34rem);
-  height: 1px;
-  background: #cbd5e1;
-  margin-top: 0.4rem;
+  width: 73.9cqw;
+  height: 0.14cqw;
+  min-height: 1px;
+  background: var(--cert-divider);
+  margin-top: 1.45cqw;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
 }
+
 .program {
-  display: grid;
-  justify-items: center;
-  gap: 0.45rem;
-  max-width: 40rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  margin-top: 0.2cqw;
 }
+
 .forCompleting {
-  margin: 0;
-  font-size: 0.82rem;
-  color: #475569;
+  margin: 0 0 0.9cqw;
+  font-size: 1.38cqw;
+  font-weight: 500;
+  color: var(--cert-text);
 }
-.pill {
-  display: inline-block;
-  margin: 0;
-  background: #2d4bb8;
-  color: #ffffff;
+
+.batchPill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 0 1.45cqw;
+  min-width: 30.2cqw;
+  padding: 0.72cqw 2.4cqw;
   border-radius: 999px;
-  padding: 0.32rem 1.4rem;
-  font-size: 0.85rem;
+  background: var(--cert-blue);
+  color: #ffffff;
+  font-size: 1.72cqw;
   font-weight: 800;
-  letter-spacing: 0.04em;
+  line-height: 1.15;
+  letter-spacing: 0.025em;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
 }
+
 .awardCopy {
   margin: 0;
-  font-size: 0.86rem;
-  line-height: 1.45;
-  color: #334155;
+  max-width: 47cqw;
+  font-size: 1.3cqw;
+  line-height: 1.5;
+  color: rgba(0, 0, 0, 0.82);
+  font-weight: 400;
 }
+
+.awardCopy strong {
+  color: var(--cert-black);
+  font-weight: 700;
+}
+
 .issuance {
-  display: grid;
-  justify-items: center;
-  gap: 0.4rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   width: 100%;
+  margin-top: 0.2cqw;
 }
+
 .dateLine {
-  margin: 0;
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: #334155;
+  margin: 0 0 0.6cqw;
+  font-size: 1.38cqw;
+  font-weight: 500;
+  color: var(--cert-text);
 }
+
 .signatories {
   display: flex;
   justify-content: center;
   align-items: flex-end;
-  flex-wrap: wrap;
-  gap: clamp(2rem, 8vw, 7rem);
+  gap: 13cqw;
   list-style: none;
   margin: 0;
   padding: 0;
+  width: 100%;
 }
+
+.signatoryItem {
+  display: flex;
+  justify-content: center;
+}
+
 .signatory {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  min-width: 11.5rem;
+  width: 20.5cqw;
 }
+
+.signatureSlot {
+  position: relative;
+  width: 100%;
+  height: 7.4cqw;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  margin-bottom: 0.2cqw;
+}
+
 .signature {
   display: block;
-  margin: 0 auto 0.15rem;
-  max-width: 10rem;
-  height: 3.4rem;
+  width: auto;
+  max-width: 19.8cqw;
+  height: 7.2cqw;
   object-fit: contain;
 }
+
+/* Full uncropped Nara Dewa signature + stamp overlays cleanly across the black bar */
+.signatureOverlay {
+  position: absolute;
+  bottom: -7.85cqw;
+  left: 50%;
+  transform: translateX(-54.5%);
+  height: 15.6cqw;
+  width: auto;
+  max-width: none;
+  object-fit: contain;
+  z-index: 3;
+  pointer-events: none;
+}
+
 .signatoryName {
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: #1e293b;
+  position: relative;
+  z-index: 2;
+  font-size: 1.18cqw;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--cert-black);
+  white-space: nowrap;
 }
+
 .signatoryRule {
-  width: 11rem;
-  height: 3px;
-  background: #2d4bb8;
-  margin: 0.2rem 0;
-  border-radius: 2px;
+  position: relative;
+  z-index: 1;
+  width: 19.2cqw;
+  height: 0.34cqw;
+  min-height: 2px;
+  background: var(--cert-black);
+  border-radius: 999px;
+  margin: 0.34cqw 0 0.34cqw;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
 }
+
 .signatoryRole {
+  position: relative;
+  z-index: 2;
   margin: 0;
-  font-size: 0.76rem;
-  color: #475569;
+  font-size: 0.92cqw;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--cert-black);
 }
+
+/* ── PAGES 2 & 3: HARD SKILLS & SOFT SKILLS TRANSCRIPTS ── */
 .skillsWrap {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 10.6cqw 10.3cqw 7.4cqw;
   display: flex;
   flex-direction: column;
-  gap: 0.85rem;
-  min-height: 29rem;
 }
+
 .tableHeading {
+  position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding-bottom: 0.25rem;
+  min-height: 3.6cqw;
+  margin-bottom: 2.35cqw;
 }
-.transcriptHeading {
-  flex: 1;
-  text-align: center;
-  color: #2d4bb8;
-  font-size: clamp(1rem, 2.2vw, 1.45rem);
+
+.sectionPill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 19.4cqw;
+  height: 3.55cqw;
+  padding: 0 2.1cqw;
+  border-radius: 999px;
+  background: var(--cert-blue);
+  color: #ffffff;
+  font-size: 1.32cqw;
   font-weight: 800;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
 }
+
+.transcriptHeading {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--cert-blue);
+  font-size: 2.25cqw;
+  font-weight: 800;
+  letter-spacing: 0.025em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.skillsTableFrame {
+  width: 100%;
+  border-top-left-radius: 3.35cqw;
+  border-top-right-radius: 3.35cqw;
+  overflow: hidden;
+  border-bottom: 1px solid var(--cert-border);
+}
+
 .skills {
   width: 100%;
   border-collapse: collapse;
   table-layout: fixed;
-  font-size: clamp(0.7rem, 1.3vw, 0.84rem);
-  border-radius: 10px;
-  overflow: hidden;
+  font-size: 1.02cqw;
 }
+
 .skills thead th {
-  background: #2d4bb8;
+  background: var(--cert-blue);
   color: #ffffff;
-  font-weight: 700;
+  font-size: 1.34cqw;
+  font-weight: 800;
+  letter-spacing: 0.02em;
   text-align: center;
-  padding: 0.55rem 0.5rem;
-  border: 1px solid #2d4bb8;
+  padding: 1.75cqw 0.8cqw;
+  border: none;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
 }
+
+.skills thead th + th {
+  position: relative;
+}
+
+.skills thead th + th::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 22%;
+  bottom: 22%;
+  width: 1px;
+  background: rgba(255, 255, 255, 0.5);
+}
+
+.skills tbody tr {
+  background: #ffffff;
+  border-left: 1px solid var(--cert-border);
+  border-right: 1px solid var(--cert-border);
+  border-top: 1px solid var(--cert-border);
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.skills tbody tr:nth-child(even) {
+  background: var(--cert-stripe);
+}
+
 .skills tbody td,
 .skills tbody th {
-  border: 1px solid #cbd5e1;
-  padding: 0.45rem 0.55rem;
+  border: none;
+  padding: 1.85cqw 1.1cqw;
   vertical-align: middle;
   font-weight: 400;
+  color: #111111;
 }
-.skills tbody tr:nth-child(even) {
-  background: #f8fafc;
+
+/* Smart density for programs with 5-9 Massive Hard Skills so all rows fit cleanly on 1 A4 sheet */
+.skillsWrap[data-density="compact"] .skills {
+  font-size: 0.94cqw;
 }
+.skillsWrap[data-density="compact"] .skills thead th {
+  padding: 1.45cqw 0.7cqw;
+  font-size: 1.24cqw;
+}
+.skillsWrap[data-density="compact"] .skills tbody td,
+.skillsWrap[data-density="compact"] .skills tbody th {
+  padding: 1.05cqw 0.95cqw;
+}
+
+.skillsWrap[data-density="tight"] .skills {
+  font-size: 0.86cqw;
+}
+.skillsWrap[data-density="tight"] .skills thead th {
+  padding: 1.2cqw 0.65cqw;
+  font-size: 1.15cqw;
+}
+.skillsWrap[data-density="tight"] .skills tbody td,
+.skillsWrap[data-density="tight"] .skills tbody th {
+  padding: 0.72cqw 0.85cqw;
+}
+
 .centerCell {
   text-align: center;
-  font-weight: 600 !important;
+  font-weight: 500 !important;
 }
+
 .skillCell {
-  text-align: left;
-  font-weight: 600 !important;
-  color: #1e293b;
+  text-align: center;
+  font-weight: 500 !important;
+  color: #111111;
+  line-height: 1.3;
 }
+
 .descCell {
   text-align: left;
-  line-height: 1.35;
-  color: #334155;
+  line-height: 1.38;
+  color: #111111;
+  padding-right: 1.8cqw !important;
 }
+
+/* ── PAGE 3 FOOTER: SCORE/GRADE SCALE + PROGRAM DIRECTOR SIGNATURE ── */
 .transcriptFooter {
   margin-top: auto;
-  padding-top: 0.85rem;
+  padding-top: 2cqw;
   display: flex;
-  flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 1.25rem;
+  gap: 2.2cqw;
 }
+
+.scaleFrame {
+  flex: 1 1 auto;
+  border-top-left-radius: 3.1cqw;
+  border-top-right-radius: 3.1cqw;
+  overflow: hidden;
+  border: 1px solid var(--cert-border);
+  background: #ffffff;
+}
+
 .scale {
-  flex: 1 1 26rem;
+  width: 100%;
   border-collapse: collapse;
-  font-size: 0.72rem;
+  table-layout: fixed;
   text-align: center;
 }
-.scale th,
-.scale td {
-  border: 1px solid #94a3b8;
-  padding: 0.35rem 0.3rem;
-}
-.scaleHeader {
-  background: #2d4bb8;
+
+.scaleHeaderTop,
+.scaleHeaderBottom {
+  width: 16.2%;
+  background: var(--cert-blue);
   color: #ffffff;
+  font-size: 1.22cqw;
   font-weight: 800;
-  width: 4.5rem;
+  letter-spacing: 0.02em;
+  border: none;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
 }
+
+.scaleHeaderTop {
+  padding: 2.8cqw 0.5cqw 1.4cqw;
+}
+
+.scaleHeaderBottom {
+  padding: 1.4cqw 0.5cqw 2.8cqw;
+}
+
+.scaleBandCell,
 .gradeCell {
-  font-weight: 700;
-  color: #1e293b;
+  border-left: 1px solid var(--cert-border);
+  border-top: none;
+  border-bottom: none;
+  border-right: none;
+  color: #111111;
+  white-space: nowrap;
 }
+
+.scaleBandCell {
+  padding: 2.8cqw 0.25cqw 1.4cqw;
+  font-size: 0.85cqw;
+  font-weight: 600;
+}
+
+.gradeCell {
+  padding: 1.4cqw 0.25cqw 2.8cqw;
+  font-size: 0.92cqw;
+  font-weight: 500;
+}
+
 .transcriptSignatory {
+  flex: 0 0 17.5cqw;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.25rem;
+  text-align: center;
 }
+
+.transcriptDateLine {
+  margin: 0 0 0.45cqw;
+  font-size: 0.98cqw;
+  font-weight: 500;
+  color: var(--cert-text);
+  white-space: nowrap;
+}
+
+.signatoryCompact {
+  width: 16.5cqw;
+}
+
+.signatoryCompact .signatureSlot {
+  height: 5.5cqw;
+  margin-bottom: 0.15cqw;
+}
+
+.signatoryCompact .signature {
+  max-width: 15.8cqw;
+  height: 5.3cqw;
+}
+
+.signatoryCompact .signatoryName {
+  font-size: 0.94cqw;
+  font-weight: 600;
+}
+
+.signatoryCompact .signatoryRule {
+  width: 15.5cqw;
+  height: 0.28cqw;
+  margin: 0.28cqw 0;
+}
+
+.signatoryCompact .signatoryRole {
+  font-size: 0.78cqw;
+}
+
+/* ── PRINT RULES (EXACT A4 LANDSCAPE 297mm × 210mm, ZERO SPILLOVER) ── */
 @page certificate {
   size: A4 landscape;
   margin: 0;
 }
+
 @media print {
   .document {
     page: certificate;
-    font-size: 10pt;
+    width: 297mm;
+    margin: 0;
+    padding: 0;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
+
   .sheet {
-    width: 297mm;
-    height: 210mm;
-    max-width: none;
-    border-radius: 0;
-    margin: 0;
-    padding: 9mm;
+    width: 297mm !important;
+    height: 210mm !important;
+    max-width: none !important;
+    aspect-ratio: auto !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    margin: 0 !important;
     break-inside: avoid;
+    page-break-inside: avoid;
   }
+
   .sheet + .sheet {
     break-before: page;
+    page-break-before: always;
   }
-  .panel {
-    height: 100%;
-    padding: 9mm 14mm;
-    box-shadow: none;
-  }
-  .cover,
-  .skillsWrap {
-    min-height: 0;
-    height: 100%;
-  }
-  .mascotTopRight,
-  .mascotBottomLeft {
-    width: 46mm;
-  }
-  .title {
-    font-size: 26pt;
-  }
-  .recipient h2 {
-    font-size: 21pt;
-  }
-  .skills {
-    font-size: 8.5pt;
-  }
+
   .skills thead {
     display: table-header-group;
   }
+
   .skills tr,
   .scale tr,
   .signatory {
