@@ -43,6 +43,7 @@ import { CompetencyItem, MentorClass, MentorDashboardProps } from "./mentor/type
 import { MentorClassesView } from "./mentor/mentor-classes-view";
 import { MentorStudentsView } from "./mentor/mentor-students-view";
 import { MentorAssessmentView } from "./mentor/mentor-assessment-view";
+import { MentorProgramMentees } from "./mentor/mentor-program-mentees";
 import { ManageClassLinksModal } from "./admin/modals/manage-class-links-modal";
 import { MentorProfileSettings } from "./mentor/mentor-profile-settings";
 import { MentorPastBatches } from "./mentor/mentor-past-batches";
@@ -1990,6 +1991,13 @@ export function MentorDashboard({ profile, onProfileUpdate }: MentorDashboardPro
 
         {/* ── TAB ASSESSMENT (GRADEBOOK) ── */}
         <TabsContent value="assessment" className="space-y-6">
+          {activeTab === "assessment" && (
+            <MentorProgramMentees
+              key={JSON.stringify([selectedCls?.batchId, selectedProgramId || classes[0]?.program?.id])}
+              batchId={selectedCls?.batchId}
+              programId={selectedProgramId || classes[0]?.program?.id}
+            />
+          )}
           <MentorAssessmentView
             programCompetencies={programCompetencies}
             fetchProgramCompetencies={() => fetchProgramCompetencies(selectedProgramId || undefined)}
