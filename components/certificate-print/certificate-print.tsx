@@ -69,7 +69,9 @@ function Cover({ document: doc, presentation }: CertificatePrintProps) {
         <div className={styles.recipient}>
           <p className={styles.presentTo}>THIS CERTIFICATE PROUDLY PRESENT TO:</p>
           <h2>{doc.recipient.name}</h2>
-          <p className={styles.recipientMeta}>{doc.recipient.nim} - {doc.recipient.institution} - {doc.recipient.studyProgram}</p>
+          <p className={styles.recipientMeta}>
+            {[doc.recipient.nim, doc.recipient.institution, doc.recipient.studyProgram].filter(Boolean).join(" - ")}
+          </p>
           <div className={styles.divider} />
         </div>
         <div className={styles.program}>

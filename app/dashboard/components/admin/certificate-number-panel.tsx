@@ -264,10 +264,12 @@ function IssuanceScope({ batch, program }: { batch: Option; program: Option }) {
 
   const downloadCsvTemplate = () => {
     if (!roster) return;
+    const sorted = [...roster.rows].sort((a, b) =>
+      a.name.localeCompare(b.name, "id", { sensitivity: "base" }),
+    );
     const csv = Papa.unparse({
-      fields: ["studentId", "name", "email", "nim", "kelulusan", "magang"],
-      data: roster.rows.map(row => [
-        row.studentId,
+      fields: ["name", "email", "nim", "kelulusan", "magang"],
+      data: sorted.map(row => [
         row.name,
         row.email ?? "",
         row.nim ?? "",
