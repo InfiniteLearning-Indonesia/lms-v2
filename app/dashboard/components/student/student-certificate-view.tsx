@@ -207,40 +207,40 @@ export function StudentCertificateView({ profile }: { profile: any }) {
 
       const makeRow = (idx: number, name: string, score: number) => `
         <w:tr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
-          <w:trPr><w:trHeight w:val="450" /></w:trPr>
+          <w:trPr><w:trHeight w:val="280" w:hRule="atLeast" /></w:trPr>
           <w:tc>
             <w:tcPr><w:tcW w:w="705" w:type="dxa" /><w:vAlign w:val="center" /></w:tcPr>
-            <w:p><w:pPr><w:jc w:val="center"/><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="22"/></w:rPr></w:pPr>
-              <w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="22"/></w:rPr><w:t>${idx}.</w:t></w:r>
+            <w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="220" w:lineRule="auto"/><w:jc w:val="center"/><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:pPr>
+              <w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr><w:t>${idx}.</w:t></w:r>
             </w:p>
           </w:tc>
           <w:tc>
             <w:tcPr><w:tcW w:w="4815" w:type="dxa" /><w:vAlign w:val="center" /></w:tcPr>
-            <w:p><w:pPr><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="22"/></w:rPr></w:pPr>
-              <w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="22"/></w:rPr><w:t>${escapeXml(name)}</w:t></w:r>
+            <w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="220" w:lineRule="auto"/><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:pPr>
+              <w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr><w:t>${escapeXml(name)}</w:t></w:r>
             </w:p>
           </w:tc>
           <w:tc>
             <w:tcPr><w:tcW w:w="930" w:type="dxa" /><w:vAlign w:val="center" /></w:tcPr>
-            <w:p><w:pPr><w:jc w:val="center"/><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="22"/></w:rPr></w:pPr>
-              <w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="22"/></w:rPr><w:t>${Number(score).toFixed(2)}</w:t></w:r>
+            <w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="220" w:lineRule="auto"/><w:jc w:val="center"/><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:pPr>
+              <w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr><w:t>${Number(score).toFixed(2)}</w:t></w:r>
             </w:p>
           </w:tc>
           <w:tc>
             <w:tcPr><w:tcW w:w="2895" w:type="dxa" /><w:vAlign w:val="center" /></w:tcPr>
-            <w:p><w:pPr><w:jc w:val="center"/><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="22"/></w:rPr></w:pPr>
-              <w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="22"/></w:rPr><w:t>Initial Assessment</w:t></w:r>
+            <w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="220" w:lineRule="auto"/><w:jc w:val="center"/><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:pPr>
+              <w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr><w:t>Initial Assessment</w:t></w:r>
             </w:p>
           </w:tc>
         </w:tr>`;
 
       const makeSectionHeader = (title: string) => `
         <w:tr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
-          <w:trPr><w:trHeight w:val="450" /></w:trPr>
+          <w:trPr><w:trHeight w:val="280" w:hRule="atLeast" /></w:trPr>
           <w:tc>
             <w:tcPr><w:tcW w:w="9345" w:type="dxa" /><w:gridSpan w:val="4" /><w:vAlign w:val="center" /></w:tcPr>
-            <w:p><w:pPr><w:spacing w:line="360" w:lineRule="auto" /><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman" /><w:b /><w:sz w:val="22"/></w:rPr></w:pPr>
-              <w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman" /><w:b /><w:sz w:val="22"/></w:rPr><w:t>${title}</w:t></w:r>
+            <w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="220" w:lineRule="auto" /><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman" /><w:b /><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:pPr>
+              <w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman" /><w:b /><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr><w:t>${title}</w:t></w:r>
             </w:p>
           </w:tc>
         </w:tr>`;
@@ -269,38 +269,38 @@ export function StudentCertificateView({ profile }: { profile: any }) {
             <w:gridCol w:w="2895" />
           </w:tblGrid>
           <w:tr>
-            <w:trPr><w:trHeight w:val="488" /></w:trPr>
+            <w:trPr><w:trHeight w:val="320" w:hRule="atLeast" /></w:trPr>
             <w:tc>
               <w:tcPr><w:tcW w:w="9345" w:type="dxa" /><w:gridSpan w:val="4" /><w:vAlign w:val="center" /></w:tcPr>
-              <w:p><w:pPr><w:jc w:val="center" /><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman" /><w:b /><w:sz w:val="24" /><w:szCs w:val="24" /></w:rPr></w:pPr>
-                <w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman" /><w:b /><w:sz w:val="24" /><w:szCs w:val="24" /></w:rPr><w:t>DAFTAR PENILAIAN</w:t></w:r>
+              <w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="220" w:lineRule="auto"/><w:jc w:val="center" /><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman" /><w:b /><w:sz w:val="22" /><w:szCs w:val="22" /></w:rPr></w:pPr>
+                <w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman" /><w:b /><w:sz w:val="22" /><w:szCs w:val="22" /></w:rPr><w:t>DAFTAR PENILAIAN</w:t></w:r>
               </w:p>
             </w:tc>
           </w:tr>
           <w:tr>
-            <w:trPr><w:trHeight w:val="488" /></w:trPr>
+            <w:trPr><w:trHeight w:val="300" w:hRule="atLeast" /></w:trPr>
             <w:tc>
               <w:tcPr><w:tcW w:w="705" w:type="dxa" /><w:vAlign w:val="center" /></w:tcPr>
-              <w:p><w:pPr><w:jc w:val="center" /><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman" /><w:b /><w:sz w:val="22" /><w:szCs w:val="22" /></w:rPr></w:pPr>
-                <w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman" /><w:b /><w:sz w:val="22" /><w:szCs w:val="22" /></w:rPr><w:t>No</w:t></w:r>
+              <w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="220" w:lineRule="auto"/><w:jc w:val="center" /><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman" /><w:b /><w:sz w:val="20" /><w:szCs w:val="20" /></w:rPr></w:pPr>
+                <w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman" /><w:b /><w:sz w:val="20" /><w:szCs w:val="20" /></w:rPr><w:t>No</w:t></w:r>
               </w:p>
             </w:tc>
             <w:tc>
               <w:tcPr><w:tcW w:w="4815" w:type="dxa" /><w:vAlign w:val="center" /></w:tcPr>
-              <w:p><w:pPr><w:jc w:val="center" /><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman" /><w:b /><w:sz w:val="22" /><w:szCs w:val="22" /></w:rPr></w:pPr>
-                <w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman" /><w:b /><w:sz w:val="22" /><w:szCs w:val="22" /></w:rPr><w:t>Unsur Penilaian</w:t></w:r>
+              <w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="220" w:lineRule="auto"/><w:jc w:val="center" /><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman" /><w:b /><w:sz w:val="20" /><w:szCs w:val="20" /></w:rPr></w:pPr>
+                <w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman" /><w:b /><w:sz w:val="20" /><w:szCs w:val="20" /></w:rPr><w:t>Unsur Penilaian</w:t></w:r>
               </w:p>
             </w:tc>
             <w:tc>
               <w:tcPr><w:tcW w:w="930" w:type="dxa" /><w:vAlign w:val="center" /></w:tcPr>
-              <w:p><w:pPr><w:jc w:val="center" /><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman" /><w:b /><w:sz w:val="22" /><w:szCs w:val="22" /></w:rPr></w:pPr>
-                <w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman" /><w:b /><w:sz w:val="22" /><w:szCs w:val="22" /></w:rPr><w:t>Nilai</w:t></w:r>
+              <w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="220" w:lineRule="auto"/><w:jc w:val="center" /><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman" /><w:b /><w:sz w:val="20" /><w:szCs w:val="20" /></w:rPr></w:pPr>
+                <w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman" /><w:b /><w:sz w:val="20" /><w:szCs w:val="20" /></w:rPr><w:t>Nilai</w:t></w:r>
               </w:p>
             </w:tc>
             <w:tc>
               <w:tcPr><w:tcW w:w="2895" w:type="dxa" /><w:vAlign w:val="center" /></w:tcPr>
-              <w:p><w:pPr><w:jc w:val="center" /><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman" /><w:b /><w:sz w:val="22" /><w:szCs w:val="22" /></w:rPr></w:pPr>
-                <w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman" /><w:b /><w:sz w:val="22" /><w:szCs w:val="22" /></w:rPr><w:t>Keterangan</w:t></w:r>
+              <w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="220" w:lineRule="auto"/><w:jc w:val="center" /><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman" /><w:b /><w:sz w:val="20" /><w:szCs w:val="20" /></w:rPr></w:pPr>
+                <w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman" /><w:b /><w:sz w:val="20" /><w:szCs w:val="20" /></w:rPr><w:t>Keterangan</w:t></w:r>
               </w:p>
             </w:tc>
           </w:tr>
@@ -436,6 +436,10 @@ export function StudentCertificateView({ profile }: { profile: any }) {
           ${subTab === "transcript" ? `
             #printable-area > div {
               padding: 0 !important;
+              border: none !important;
+              box-shadow: none !important;
+              border-radius: 0 !important;
+              max-width: none !important;
               overflow: visible !important;
               break-inside: auto;
             }
@@ -478,25 +482,54 @@ export function StudentCertificateView({ profile }: { profile: any }) {
             #printable-area .text-2xs th {
               line-height: 1.15;
             }
-            /* Short forms have space for larger cells and a more legible score index. */
+            /* Standard forms fill one A4 page cleanly with footer anchored to bottom. */
+            #printable-area[data-transcript-roomy="true"] > div > .relative {
+              min-height: 268mm !important;
+              display: flex !important;
+              flex-direction: column !important;
+            }
             #printable-area[data-transcript-roomy="true"] > div > .relative > * + * {
-              margin-top: 8px !important;
+              margin-top: 10px !important;
+            }
+            #printable-area[data-transcript-roomy="true"] > div > .relative > table:first-of-type td {
+              padding-top: 6px !important;
+              padding-bottom: 6px !important;
+            }
+            #printable-area[data-transcript-roomy="true"] > div > .relative > table:first-of-type img {
+              height: 46px !important;
             }
             #printable-area[data-transcript-roomy="true"] td,
             #printable-area[data-transcript-roomy="true"] th {
-              padding-top: 3px !important;
-              padding-bottom: 3px !important;
+              font-size: 12px !important;
+              line-height: 1.25 !important;
+              padding-top: 4px !important;
+              padding-bottom: 4px !important;
+            }
+            #printable-area[data-transcript-roomy="true"] > div > .relative > table:last-of-type td {
+              padding-top: 8px !important;
+              padding-bottom: 8px !important;
+            }
+            #printable-area[data-transcript-roomy="true"] > div > .relative > table:last-of-type img {
+              height: 56px !important;
             }
             #printable-area[data-transcript-roomy="true"] .text-2xs {
-              font-size: 11px;
-              line-height: 1.2;
+              font-size: 10.5px !important;
+              line-height: 1.2 !important;
             }
+            #printable-area[data-transcript-roomy="true"] .text-2xs td,
             #printable-area[data-transcript-roomy="true"] .text-2xs th {
-              line-height: 1.2;
+              font-size: 10.5px !important;
+              line-height: 1.2 !important;
+              padding-top: 2px !important;
+              padding-bottom: 2px !important;
             }
             #printable-area > div > .relative > div:last-child {
-              padding-top: 6px !important;
+              padding-top: 8px !important;
               break-inside: avoid;
+            }
+            #printable-area[data-transcript-roomy="true"] > div > .relative > div:last-child {
+              margin-top: auto !important;
+              padding-top: 10px !important;
             }
           ` : ""}
           .no-print {

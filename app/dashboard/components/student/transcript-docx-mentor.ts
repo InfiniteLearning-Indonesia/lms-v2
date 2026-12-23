@@ -28,10 +28,191 @@ async function loadSignature(path?: string | null) {
     const { width, height } = bitmap;
     bitmap.close();
     if (!width || !height) return null;
-    const scale = Math.min(160 / width, 56 / height);
+    const scale = Math.min(140 / width, 46 / height);
     return { bytes, type, extension: png ? "png" : "jpeg", cx: Math.round(width * scale * 9525), cy: Math.round(height * scale * 9525) };
   } catch {
     return null; // Missing, inaccessible or undecodable files leave an unsigned block.
+  }
+}
+
+function setParagraphSpacing(doc: Document, p: Element, line: string, after = "0", before = "0") {
+  let pPr = Array.from(p.childNodes).find((n) => n.nodeType === 1 && (n as Element).localName === "pPr") as Element | undefined;
+  if (!pPr) {
+    pPr = doc.createElementNS(W, "w:pPr");
+    p.insertBefore(pPr, p.firstChild);
+  }
+  let spacing = Array.from(pPr.childNodes).find((n) => n.nodeType === 1 && (n as Element).localName === "spacing") as Element | undefined;
+  if (!spacing) {
+    spacing = doc.createElementNS(W, "w:spacing");
+    pPr.appendChild(spacing);
+  }
+  spacing.setAttributeNS(W, "w:before", before);
+  spacing.setAttributeNS(W, "w:after", after);
+  spacing.setAttributeNS(W, "w:line", line);
+  spacing.setAttributeNS(W, "w:lineRule", "auto");
+}
+
+function setRunFontSize(doc: Document, container: Element, szHalfPoints: string) {
+  for (const r of Array.from(container.getElementsByTagNameNS(W, "r"))) {
+    let rPr = Array.from(r.childNodes).find((n) => n.nodeType === 1 && (n as Element).localName === "rPr") as Element | undefined;
+    if (!rPr) {
+      rPr = doc.createElementNS(W, "w:rPr");
+      r.insertBefore(rPr, r.firstChild);
+    }
+    for (const tag of ["sz", "szCs"]) {
+      let el = Array.from(rPr.childNodes).find((n) => n.nodeType === 1 && (n as Element).localName === tag) as Element | undefined;
+      if (!el) {
+        el = doc.createElementNS(W, `w:${tag}`);
+        rPr.appendChild(el);
+      }
+      el.setAttributeNS(W, "w:val", szHalfPoints);
+    }
+  }
+}
+
+function setTableRowHeights(doc: Document, tbl: Element, heightDxa: string, line: string, szHalfPoints?: string) {
+  for (const tr of Array.from(tbl.getElementsByTagNameNS(W, "tr"))) {
+    let trPr = Array.from(tr.childNodes).find((n) => n.nodeType === 1 && (n as Element).localName === "trPr") as Element | undefined;
+    if (!trPr) {
+      trPr = doc.createElementNS(W, "w:trPr");
+      tr.insertBefore(trPr, tr.firstChild);
+    }
+    let trHeight = Array.from(trPr.childNodes).find((n) => n.nodeType === 1 && (n as Element).localName === "trHeight") as Element | undefined;
+    if (!trHeight) {
+      trHeight = doc.createElementNS(W, "w:trHeight");
+      trPr.appendChild(trHeight);
+    }
+    trHeight.setAttributeNS(W, "w:val", heightDxa);
+    trHeight.setAttributeNS(W, "w:hRule", "atLeast");
+  }
+  for (const p of Array.from(tbl.getElementsByTagNameNS(W, "p"))) {
+    setParagraphSpacing(doc, p, line, "0", "0");
+  }
+  if (szHalfPoints) setRunFontSize(doc, tbl, szHalfPoints);
+}
+
+async function compactTranscriptHeader(zip: JSZip) {
+  const headerFile = zip.file("word/header1.xml");
+  if (!headerFile) return;
+  const headerDoc = parseXml(await headerFile.async("string"));
+  for (const t of Array.from(headerDoc.getElementsByTagNameNS(W, "t"))) {
+    if (t.textContent && t.textContent.includes("FINAL ASSESSMENT")) {
+      t.textContent = t.textContent.replace("FINAL ASSESSMENT", "INITIAL ASSESSMENT");
+    }
+  }
+  for (const trHeight of Array.from(headerDoc.getElementsByTagNameNS(W, "trHeight"))) {
+    trHeight.setAttributeNS(W, "w:val", "1150");
+  }
+  const scaleExtent = (el: Element) => {
+    const cx = Number(el.getAttribute("cx") || 0);
+    const cy = Number(el.getAttribute("cy") || 0);
+    if (cx > 0 && cy > 720000) {
+      const ratio = 720000 / cy;
+      el.setAttribute("cx", String(Math.round(cx * ratio)));
+      el.setAttribute("cy", "720000");
+    }
+  };
+  for (const ext of Array.from(headerDoc.getElementsByTagNameNS("http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing", "extent"))) {
+    scaleExtent(ext);
+  }
+  for (const ext of Array.from(headerDoc.getElementsByTagNameNS("http://schemas.openxmlformats.org/drawingml/2006/main", "ext"))) {
+    scaleExtent(ext);
+  }
+  for (const p of Array.from(headerDoc.getElementsByTagNameNS(W, "p"))) {
+    setParagraphSpacing(headerDoc, p, "240", "0", "0");
+  }
+  zip.file("word/header1.xml", new XMLSerializer().serializeToString(headerDoc));
+}
+
+function compactTranscriptLayout(doc: Document) {
+  const body = doc.getElementsByTagNameNS(W, "body")[0];
+  if (!body) return;
+
+  // Set page size to A4 portrait (210mm x 297mm) with balanced margins matching 9350 dxa tables.
+  const sectPr = body.getElementsByTagNameNS(W, "sectPr")[0];
+  if (sectPr) {
+    let pgSz = sectPr.getElementsByTagNameNS(W, "pgSz")[0];
+    if (!pgSz) {
+      pgSz = doc.createElementNS(W, "w:pgSz");
+      sectPr.appendChild(pgSz);
+    }
+    pgSz.setAttributeNS(W, "w:w", "11906");
+    pgSz.setAttributeNS(W, "w:h", "16838");
+    pgSz.removeAttributeNS(W, "orient");
+
+    let pgMar = sectPr.getElementsByTagNameNS(W, "pgMar")[0];
+    if (!pgMar) {
+      pgMar = doc.createElementNS(W, "w:pgMar");
+      sectPr.appendChild(pgMar);
+    }
+    pgMar.setAttributeNS(W, "w:top", "1600");
+    pgMar.setAttributeNS(W, "w:right", "1278");
+    pgMar.setAttributeNS(W, "w:bottom", "900");
+    pgMar.setAttributeNS(W, "w:left", "1278");
+    pgMar.setAttributeNS(W, "w:header", "420");
+    pgMar.setAttributeNS(W, "w:footer", "420");
+    pgMar.setAttributeNS(W, "w:gutter", "0");
+  }
+
+  // Compact top-level tables (Identity, Notes/Signature, Index Penilaian).
+  const topTables = Array.from(body.childNodes).filter(
+    (n) => n.nodeType === 1 && (n as Element).localName === "tbl",
+  ) as Element[];
+  for (const tbl of topTables) {
+    const text = tbl.textContent || "";
+    if (text.includes("NIM") && text.includes("Nama")) {
+      setTableRowHeights(doc, tbl, "310", "220", "20");
+    } else if (text.includes("INDEX PENILAIAN") || text.includes("SCORE")) {
+      setTableRowHeights(doc, tbl, "230", "200", "18");
+    } else if (text.includes("Catatan")) {
+      for (const p of Array.from(tbl.getElementsByTagNameNS(W, "p"))) {
+        setParagraphSpacing(doc, p, "220", "20", "0");
+      }
+      setRunFontSize(doc, tbl, "20");
+    }
+  }
+
+  // Collapse empty spacer paragraphs between tables and drop leading/trailing/duplicate spacers.
+  const children = Array.from(body.childNodes).filter((n) => n.nodeType === 1) as Element[];
+  let prevWasEmptyP = false;
+  for (let i = 0; i < children.length; i++) {
+    const el = children[i];
+    if (el.localName !== "p") {
+      prevWasEmptyP = false;
+      continue;
+    }
+    const hasContent = Boolean(el.textContent?.trim()) || el.getElementsByTagNameNS(W, "drawing").length > 0;
+    if (hasContent) {
+      prevWasEmptyP = false;
+      continue;
+    }
+    const isLeading = i === 0;
+    const isBeforeSectPr = i === children.length - 1 || (i === children.length - 2 && children[children.length - 1].localName === "sectPr");
+    // WordprocessingML requires a trailing <w:p> before <w:sectPr> after a table; collapse it instead of removing it.
+    if (isLeading || (!isBeforeSectPr && prevWasEmptyP)) {
+      body.removeChild(el);
+      continue;
+    }
+    prevWasEmptyP = true;
+    setParagraphSpacing(doc, el, isBeforeSectPr ? "20" : "100", isBeforeSectPr ? "0" : "40", "0");
+    let pPr = Array.from(el.childNodes).find((n) => n.nodeType === 1 && (n as Element).localName === "pPr") as Element | undefined;
+    if (!pPr) {
+      pPr = doc.createElementNS(W, "w:pPr");
+      el.insertBefore(pPr, el.firstChild);
+    }
+    let rPr = Array.from(pPr.childNodes).find((n) => n.nodeType === 1 && (n as Element).localName === "rPr") as Element | undefined;
+    if (!rPr) {
+      rPr = doc.createElementNS(W, "w:rPr");
+      pPr.appendChild(rPr);
+    }
+    for (const tag of ["sz", "szCs"]) {
+      let sz = Array.from(rPr.childNodes).find((n) => n.nodeType === 1 && (n as Element).localName === tag) as Element | undefined;
+      if (!sz) {
+        sz = doc.createElementNS(W, `w:${tag}`);
+        rPr.appendChild(sz);
+      }
+      sz.setAttributeNS(W, "w:val", isBeforeSectPr ? "2" : "8");
+    }
   }
 }
 
@@ -122,5 +303,7 @@ export async function replaceTranscriptMentor(
     paragraph();
   }
   paragraph(mentor?.fullNameWithTitle || mentor?.name || "-", true);
+  await compactTranscriptHeader(zip);
+  compactTranscriptLayout(doc);
   return new XMLSerializer().serializeToString(doc);
 }
