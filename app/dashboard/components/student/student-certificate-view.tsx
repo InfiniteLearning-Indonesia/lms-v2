@@ -81,22 +81,31 @@ function getStudentNim(student: GradeData["student"]) {
   return student.nim?.trim() || student.email?.match(/^(\d+)@/)?.[1] || "-";
 }
 
+const TRANSCRIPT_MIN_SCORE = 75;
+
 function getTranscriptSkills(microItems: GradeData["microItems"]) {
   // Global and program rubrics may reference the same professional competency.
   const seen = new Set<string>();
-  const items = microItems.filter((item) => {
-    const name = item.name.trim().toLowerCase().replace(/^micro[\s:–-]+/, "");
-    const key = name.includes("cca") || name.includes("communication")
-      ? "cca"
-      : name.includes("product research")
-      ? "product research"
-      : name.includes("career coaching")
-      ? "career coaching"
-      : item.id;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+  const items = microItems
+    .filter((item) => {
+      const name = item.name.trim().toLowerCase().replace(/^micro[\s:–-]+/, "");
+      const key = name.includes("cca") || name.includes("communication")
+        ? "cca"
+        : name.includes("product research")
+        ? "product research"
+        : name.includes("career coaching")
+        ? "career coaching"
+        : item.id;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .map((item) => ({
+      ...item,
+      score: Number.isFinite(Number(item.score))
+        ? Math.max(TRANSCRIPT_MIN_SCORE, Number(item.score))
+        : TRANSCRIPT_MIN_SCORE,
+    }));
   return {
     softSkills: items.filter((item) => item.category.toLowerCase().includes("soft")),
     hardSkills: items.filter((item) => !item.category.toLowerCase().includes("soft")),
