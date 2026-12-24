@@ -30,7 +30,8 @@ function tableHarness(extra = {}) {
   const toast = Object.assign(message => notices.push(message), { error: message => notices.push(message), success: message => notices.push(message) });
   const hooks = { ...React, useState(initial) { const key = index++; if (!(key in state)) state[key] = typeof initial === 'function' ? initial() : initial; return [state[key], update => { state[key] = typeof update === 'function' ? update(state[key]) : update; }]; }, useMemo: fn => fn(), useEffect() {}, useRef: initial => ({ current: initial }) };
   const ui = new Proxy({}, { get: (_, name) => name === '__esModule' ? false : props => React.createElement('div', null, props.children) });
-  const overrides = { '@/lib/config': { API_BASE_URL: 'http://fixture.invalid' }, '@/lib/assessment-gradebook': grade, 'react': hooks, 'next/link': props => React.createElement('a', null, props.children), 'sonner': { toast }, 'lucide-react': ui };
+  const readiness = compile('components/certificate-print/certificate-readiness.ts');
+  const overrides = { '@/lib/config': { API_BASE_URL: 'http://fixture.invalid' }, '@/lib/assessment-gradebook': grade, '@/components/certificate-print/certificate-readiness': readiness, 'react': hooks, 'next/link': props => React.createElement('a', null, props.children), 'sonner': { toast }, 'lucide-react': ui };
   for (const name of ['button', 'badge', 'card', 'tabs']) overrides[`@/components/ui/${name}`] = ui;
   const { MentorAssessmentView } = compile('app/dashboard/components/mentor/mentor-assessment-view.tsx', overrides);
   const saved = [];
