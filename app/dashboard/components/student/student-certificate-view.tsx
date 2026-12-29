@@ -416,7 +416,11 @@ export function StudentCertificateView({ profile }: { profile: any }) {
   let blockReason = "";
 
   if (isBlocked && subTab === "transcript") {
-    if (activeGrade.lockReason === "LOGBOOK_MONTH1_INCOMPLETE") {
+    if (activeGrade.lockReason === "STUDENT_EXCLUDED") {
+      blockTitle = "Akses Transkrip Tidak Tersedia";
+      blockMessage = "Akun Anda berstatus Non-Aktif pada program ini sehingga Transkrip dan Sertifikat tidak diterbitkan. Hubungi admin atau Head Program jika terdapat kekeliruan.";
+      blockReason = "Non-Aktif (Dikecualikan)";
+    } else if (activeGrade.lockReason === "LOGBOOK_MONTH1_INCOMPLETE") {
       blockTitle = "Logbook Bulan ke-1 Belum Diisi";
       blockMessage = `Transkrip Nilai sudah dirilis, namun Anda belum bisa mengaksesnya karena Logbook bulan ke-1 Anda belum diisi atau belum berstatus Accepted oleh mentor. Silakan lengkapi Logbook bulan ke-1 terlebih dahulu.`;
       blockReason = "Syarat Logbook Bulan 1 Belum Terpenuhi";

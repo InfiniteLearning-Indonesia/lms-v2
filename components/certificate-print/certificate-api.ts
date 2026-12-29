@@ -79,6 +79,7 @@ const monthYear = (date: string) => new Intl.DateTimeFormat("en-US", {
 }).format(new Date(`${date}T00:00:00Z`));
 
 export const certificateLockMessage = (reason: string): string => ({
+  STUDENT_EXCLUDED: "Akun Anda berstatus Non-Aktif pada program ini sehingga Transkrip dan Sertifikat tidak diterbitkan. Hubungi admin atau Head Program jika terdapat kekeliruan.",
   NOT_RELEASED: "Sertifikat belum dirilis atau rilis telah ditarik. Hubungi Head Program.",
   CERTIFICATE_NOT_RELEASED: "Sertifikat belum dirilis atau rilis telah ditarik. Hubungi Head Program.",
   TRANSCRIPT_NOT_RELEASED: "Transkrip Micro belum dirilis. Hubungi Head Program.",
