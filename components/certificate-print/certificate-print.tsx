@@ -76,12 +76,22 @@ function Signatory({ signatory, compact }: { signatory: CertificatePrintSignator
   );
 }
 
+function meaningfulMeta(value: string | undefined): string {
+  const trimmed = (value ?? "").trim();
+  return trimmed && !/^[-–—]+$/.test(trimmed) ? trimmed : "";
+}
+
 function Cover({ document: doc, presentation }: CertificatePrintProps) {
   const internship = doc.kind === "magang";
   const approved = presentation.kind === "approved";
-  const recipientMeta = [doc.recipient.nim, doc.recipient.institution, doc.recipient.studyProgram]
-    .filter(Boolean)
-    .join(" - ");
+  // NIM "-" denotes a general/public participant (bukan mahasiswa/siswa): keep cover clean with no subtitle line.
+  const hasStudentNim = Boolean(meaningfulMeta(doc.recipient.nim));
+  const recipientMeta = hasStudentNim
+    ? [doc.recipient.nim, doc.recipient.institution, doc.recipient.studyProgram]
+        .map(meaningfulMeta)
+        .filter(Boolean)
+        .join(" - ")
+    : "";
   const longName = doc.recipient.name.trim().length > 28;
 
   return (
