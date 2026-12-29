@@ -12,7 +12,7 @@ import type { Batch } from "./types";
 const kinds = ["kelulusan", "magang"] as const;
 type Kind = (typeof kinds)[number];
 const kindLabel = { kelulusan: "No. Sertifikat Kelulusan", magang: "No. Sertifikat Magang" };
-const statusLabel = { synced: "Tersinkron", blank: "Belum diisi", problem: "Bermasalah" };
+const statusLabel = { synced: "Tersinkron", blank: "Belum diisi", problem: "Bermasalah", excluded: "Dikecualikan" };
 const readinessLabel: Record<string, string> = {
   NUMBER_NOT_SYNCED: "Nomor belum tersinkron",
   NIM_MISSING: "NIM belum diisi",
@@ -20,7 +20,14 @@ const readinessLabel: Record<string, string> = {
   PENDING_RELEASE: "Menunggu rilis",
   NOT_PUBLISHED: "Belum diterbitkan",
   PUBLISHED: "Diterbitkan",
+  EXCLUDED: "Dikecualikan (Non-Aktif)",
 };
+
+function isNonAktifStatus(value: string): boolean {
+  const normalized = value.trim().toLowerCase();
+  if (!normalized) return false;
+  return /^non[\s\-_]*aktif$|^inactive$|^excluded$/i.test(normalized);
+}
 const errorLabel: Record<string, string> = {
   STALE_REVISION: "Roster berubah sejak terakhir dimuat.",
   STALE_DRAFT: "Draft telah berubah sejak terakhir dimuat.",
@@ -46,6 +53,7 @@ type Row = {
   name: string;
   email?: string;
   nim?: string | null;
+  excluded?: boolean;
   documents: Record<Kind, IssuanceDocument>;
 };
 type Roster = {
@@ -54,8 +62,9 @@ type Roster = {
   revision: string;
   releaseState: "unreleased" | "released" | "mixed";
   metadataConfigured: boolean;
+  excludedCount?: number;
   rows: Row[];
-  summary: Record<Kind, Record<keyof typeof statusLabel, number>>;
+  summary: Record<Kind, { synced: number; blank: number; problem: number }>;
   nimSummary?: { filled: number; blank: number };
   complete: boolean;
 };
@@ -70,6 +79,8 @@ type ModalState = {
   nim: string;
   kelulusan: string;
   magang: string;
+  excluded: boolean;
+  wasExcluded: boolean;
   officialKelulusan: string | null;
   officialMagang: string | null;
 };
@@ -79,6 +90,7 @@ type CsvPreviewRow = {
   nim?: string | null;
   kelulusan?: string | null;
   magang?: string | null;
+  excluded?: boolean;
 };
 type CsvPreview = {
   matched: CsvPreviewRow[];
@@ -199,8 +211,8 @@ function IssuanceScope({ batch, program }: { batch: Option; program: Option }) {
     }
   };
 
-  const mutate = async (method: "PUT" | "POST", path: string, body: object, successMessage?: (data: Record<string, unknown>, updated: Roster) => string) => {
-    if (inFlight.current || !roster || roster.releaseState !== "unreleased") return;
+  const mutate = async (method: "PUT" | "POST", path: string, body: object, successMessage?: (data: Record<string, unknown>, updated: Roster) => string, allowWhileReleased = false) => {
+    if (inFlight.current || !roster || (!allowWhileReleased && roster.releaseState !== "unreleased")) return;
     inFlight.current = true;
     setBusy(true);
     setError("");
@@ -307,13 +319,14 @@ function IssuanceScope({ batch, program }: { batch: Option; program: Option }) {
       a.name.localeCompare(b.name, "id", { sensitivity: "base" }),
     );
     const csv = Papa.unparse({
-      fields: ["name", "email", "nim", "kelulusan", "magang"],
+      fields: ["name", "email", "nim", "kelulusan", "magang", "status"],
       data: sorted.map(row => [
         row.name,
         row.email ?? "",
         row.nim ?? "",
-        row.documents.kelulusan.draftNumber ?? row.documents.kelulusan.officialNumber ?? "",
-        row.documents.magang.draftNumber ?? row.documents.magang.officialNumber ?? "",
+        row.excluded ? "" : (row.documents.kelulusan.draftNumber ?? row.documents.kelulusan.officialNumber ?? ""),
+        row.excluded ? "" : (row.documents.magang.draftNumber ?? row.documents.magang.officialNumber ?? ""),
+        row.excluded ? "Non - Aktif" : "",
       ]),
     });
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
@@ -355,9 +368,10 @@ function IssuanceScope({ batch, program }: { batch: Option; program: Option }) {
         const nimCol = col("nim");
         const kelCol = col("kelulusan", "nomor_kelulusan", "nomor kelulusan", "no. sertifikat kelulusan", "certificate_number", "no_kelulusan");
         const magCol = col("magang", "nomor_magang", "nomor magang", "no. sertifikat magang", "internship_number", "no_magang");
+        const statusCol = col("status", "status_mentee", "keaktifan");
 
-        if (!nimCol && !kelCol && !magCol) {
-          setError("CSV harus memiliki minimal satu kolom: nim, kelulusan, atau magang.");
+        if (!nimCol && !kelCol && !magCol && !statusCol) {
+          setError("CSV harus memiliki minimal satu kolom: nim, kelulusan, magang, atau status.");
           return;
         }
         const matchedMap = new Map<string, CsvPreviewRow>();
@@ -377,19 +391,25 @@ function IssuanceScope({ batch, program }: { batch: Option; program: Option }) {
             continue;
           }
           const entry: CsvPreviewRow = { studentId: student.studentId, name: student.name };
+          const isExcluded = statusCol ? isNonAktifStatus(raw[statusCol] ?? "") : false;
+          if (statusCol) {
+            entry.excluded = isExcluded;
+          }
           if (nimCol) {
             const v = (raw[nimCol] ?? "").trim();
             if (v) entry.nim = v;
           }
-          if (kelCol) {
-            const v = (raw[kelCol] ?? "").trim();
-            if (v) entry.kelulusan = v;
+          if (!isExcluded) {
+            if (kelCol) {
+              const v = (raw[kelCol] ?? "").trim();
+              if (v) entry.kelulusan = v;
+            }
+            if (magCol) {
+              const v = (raw[magCol] ?? "").trim();
+              if (v) entry.magang = v;
+            }
           }
-          if (magCol) {
-            const v = (raw[magCol] ?? "").trim();
-            if (v) entry.magang = v;
-          }
-          if (entry.nim !== undefined || entry.kelulusan !== undefined || entry.magang !== undefined) {
+          if (entry.nim !== undefined || entry.kelulusan !== undefined || entry.magang !== undefined || entry.excluded !== undefined) {
             matchedMap.set(student.studentId, entry);
           }
         }
@@ -405,23 +425,43 @@ function IssuanceScope({ batch, program }: { batch: Option; program: Option }) {
       "POST",
       "/import",
       {
-        rows: csvPreview.matched.map(({ studentId, nim, kelulusan, magang }) => ({
+        rows: csvPreview.matched.map(({ studentId, nim, kelulusan, magang, excluded }) => ({
           studentId,
           ...(nim !== undefined ? { nim } : {}),
           ...(kelulusan !== undefined ? { kelulusan } : {}),
           ...(magang !== undefined ? { magang } : {}),
+          ...(excluded !== undefined ? { excluded } : {}),
         })),
       },
-      (data) => `Impor CSV diterapkan: ${Number(data.updatedNimCount ?? 0)} NIM & ${Number(data.updatedDraftCount ?? 0)} draft nomor diperbarui. Klik "Sync Nomor Sertifikat" untuk menyinkronkan nomor resmi.`,
+      (data) => {
+        const excludedUpdated = Number(data.updatedExclusionCount ?? 0);
+        return `Impor CSV diterapkan: ${Number(data.updatedNimCount ?? 0)} NIM, ${Number(data.updatedDraftCount ?? 0)} draft nomor${excludedUpdated ? `, & ${excludedUpdated} status Non-Aktif` : ""} diperbarui. Klik "Sync Nomor Sertifikat" untuk menyinkronkan nomor resmi.`;
+      },
     );
   };
 
   const handleSaveModal = (event: React.FormEvent) => {
     event.preventDefault();
     if (!modal) return;
+    if (locked) {
+      if (modal.excluded === modal.wasExcluded) {
+        setModal(null);
+        return;
+      }
+      void mutate(
+        "PUT",
+        `/students/${encodeURIComponent(modal.studentId)}/exclusion`,
+        { excluded: modal.excluded },
+        () => modal.excluded
+          ? `${modal.name} ditandai Non-Aktif dan langsung dikecualikan dari Transkrip & Sertifikat.`
+          : `${modal.name} diaktifkan kembali.`,
+        true,
+      );
+      return;
+    }
     const nim = modal.nim.trim();
-    const kelulusan = modal.kelulusan.trim();
-    const magang = modal.magang.trim();
+    const kelulusan = modal.excluded ? "" : modal.kelulusan.trim();
+    const magang = modal.excluded ? "" : modal.magang.trim();
     if (nim.length > 64 || /\p{Cc}/u.test(modal.nim)) {
       setError("NIM maksimal 64 karakter dan tidak boleh berisi karakter kontrol.");
       return;
@@ -440,14 +480,21 @@ function IssuanceScope({ batch, program }: { batch: Option; program: Option }) {
             nim: nim || null,
             kelulusan: kelulusan || null,
             magang: magang || null,
+            excluded: modal.excluded,
           },
         ],
       },
       (data) => {
         const nimChanged = Number(data.updatedNimCount ?? 0) > 0;
         const draftChanged = Number(data.updatedDraftCount ?? 0) > 0;
-        if (!nimChanged && !draftChanged) return `Tidak ada perubahan untuk ${modal.name}.`;
-        return `Data ${modal.name} disimpan (${nimChanged ? "NIM diperbarui" : ""}${nimChanged && draftChanged ? ", " : ""}${draftChanged ? "draft nomor diperbarui — klik Sync Nomor Sertifikat untuk menerapkan" : ""}).`;
+        const exclChanged = Number(data.updatedExclusionCount ?? 0) > 0;
+        if (!nimChanged && !draftChanged && !exclChanged) return `Tidak ada perubahan untuk ${modal.name}.`;
+        const parts = [
+          exclChanged ? (modal.excluded ? "status Non-Aktif (dikecualikan)" : "status diaktifkan kembali") : "",
+          nimChanged ? "NIM diperbarui" : "",
+          draftChanged ? "draft nomor diperbarui — klik Sync Nomor Sertifikat untuk menerapkan" : "",
+        ].filter(Boolean);
+        return `Data ${modal.name} disimpan (${parts.join(", ")}).`;
       },
     );
   };
@@ -498,12 +545,23 @@ function IssuanceScope({ batch, program }: { batch: Option; program: Option }) {
     });
   }, [roster?.rows, search, sortField, sortDir]);
 
+  const excludedCount = roster?.excludedCount ?? (roster?.rows ?? []).filter(r => r.excluded).length;
+  const eligibleCount = Math.max(0, (roster?.rows.length ?? 0) - excludedCount);
   const nimSummary = roster?.nimSummary ?? {
-    filled: (roster?.rows ?? []).filter(r => Boolean(r.nim?.trim())).length,
-    blank: (roster?.rows ?? []).filter(r => !r.nim?.trim()).length,
+    filled: (roster?.rows ?? []).filter(r => !r.excluded && Boolean(r.nim?.trim())).length,
+    blank: (roster?.rows ?? []).filter(r => !r.excluded && !r.nim?.trim()).length,
   };
 
-  const renderNumberCell = (doc: IssuanceDocument) => {
+  const renderNumberCell = (doc: IssuanceDocument, excluded?: boolean) => {
+    if (excluded || doc.status === "excluded") {
+      return (
+        <div className="space-y-1">
+          <Badge variant="outline" className="px-1.5 py-0 text-[10px] font-medium bg-zinc-500/10 text-zinc-600 dark:text-zinc-400 border-zinc-500/30">
+            Dikecualikan (Non-Aktif)
+          </Badge>
+        </div>
+      );
+    }
     const displayValue = doc.draftNumber ?? doc.officialNumber;
     const isDraftDifferent = Boolean(doc.draftNumber && doc.draftNumber !== doc.officialNumber);
     const badgeVariant =
@@ -581,10 +639,12 @@ function IssuanceScope({ batch, program }: { batch: Option; program: Option }) {
         <div className="rounded-md border border-blue-500/40 bg-blue-500/5 p-4 space-y-3 text-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="font-semibold">
-              Pratinjau Impor CSV: {csvPreview.matched.length} mentee cocok{csvPreview.unmatched.length ? ` · ${csvPreview.unmatched.length} baris tidak cocok` : ""}
+              Pratinjau Impor CSV: {csvPreview.matched.length} mentee cocok
+              {csvPreview.matched.some(r => r.excluded) ? ` (${csvPreview.matched.filter(r => r.excluded).length} Non-Aktif dikecualikan)` : ""}
+              {csvPreview.unmatched.length ? ` · ${csvPreview.unmatched.length} baris tidak cocok` : ""}
             </p>
             <div className="flex gap-2">
-              <Button size="sm" type="button" disabled={busy || locked || !csvPreview.matched.length} onClick={applyCsvPreview}>Terapkan NIM &amp; Draft</Button>
+              <Button size="sm" type="button" disabled={busy || locked || !csvPreview.matched.length} onClick={applyCsvPreview}>Terapkan Impor CSV</Button>
               <Button size="sm" type="button" variant="outline" disabled={busy} onClick={() => setCsvPreview(null)}>Batal</Button>
             </div>
           </div>
@@ -596,14 +656,21 @@ function IssuanceScope({ batch, program }: { batch: Option; program: Option }) {
           {csvPreview.matched.length > 0 && (
             <div className="max-h-48 overflow-y-auto rounded border bg-background">
               <table className="w-full text-xs text-left">
-                <thead className="bg-muted"><tr><th className="p-2">Mentee</th><th className="p-2">NIM</th><th className="p-2">No. Sertifikat Kelulusan</th><th className="p-2">No. Sertifikat Magang</th></tr></thead>
+                <thead className="bg-muted"><tr><th className="p-2">Mentee</th><th className="p-2">Status</th><th className="p-2">NIM</th><th className="p-2">No. Sertifikat Kelulusan</th><th className="p-2">No. Sertifikat Magang</th></tr></thead>
                 <tbody>
                   {csvPreview.matched.map(item => (
-                    <tr key={item.studentId} className="border-t">
+                    <tr key={item.studentId} className={`border-t ${item.excluded ? "bg-muted/40 text-muted-foreground" : ""}`}>
                       <td className="p-2 font-medium">{item.name}</td>
+                      <td className="p-2">
+                        {item.excluded ? (
+                          <Badge variant="outline" className="px-1.5 py-0 text-[10px] bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/30">Non - Aktif</Badge>
+                        ) : (
+                          <Badge variant="outline" className="px-1.5 py-0 text-[10px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30">Aktif</Badge>
+                        )}
+                      </td>
                       <td className="p-2 font-mono">{item.nim ?? "—"}</td>
-                      <td className="p-2 font-mono">{item.kelulusan ?? "—"}</td>
-                      <td className="p-2 font-mono">{item.magang ?? "—"}</td>
+                      <td className="p-2 font-mono">{item.excluded ? "Dikecualikan" : (item.kelulusan ?? "—")}</td>
+                      <td className="p-2 font-mono">{item.excluded ? "Dikecualikan" : (item.magang ?? "—")}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -626,7 +693,11 @@ function IssuanceScope({ batch, program }: { batch: Option; program: Option }) {
           {roster.releaseState === "mixed" ? "Sebagian kelas masih memiliki rilis aktif." : "Sertifikat dalam cakupan ini sudah dirilis."} Klik <strong>Tarik Rilis Sertifikat</strong> di atas jika ingin mengedit NIM/nomor atau melakukan sync ulang, lalu rilis kembali setelah selesai.
         </p>}
         {!roster.metadataConfigured && <p className="rounded-md border p-3 text-sm">Data resmi penerbit dan dokumen belum dikonfigurasi. Nomor tetap dapat dikelola sebelum rilis, tetapi dokumen belum siap diakses.</p>}
-        <div className="grid gap-2 text-sm sm:grid-cols-3">
+        <div className="grid gap-2 text-sm sm:grid-cols-4">
+          <div className="rounded-md border p-3">
+            <h4 className="font-semibold">Status Mentee</h4>
+            <p>{eligibleCount} Aktif · {excludedCount} Non-Aktif</p>
+          </div>
           <div className="rounded-md border p-3">
             <h4 className="font-semibold">NIM Mentee</h4>
             <p>{nimSummary.filled} Terisi · {nimSummary.blank} Belum diisi</p>
@@ -696,26 +767,35 @@ function IssuanceScope({ batch, program }: { batch: Option; program: Option }) {
                     </td>
                   </tr>
                 ) : sortedRows.map(row => (
-                  <tr className="group hover:bg-muted/30" key={row.studentId}>
+                  <tr className={`group hover:bg-muted/30 ${row.excluded ? "bg-muted/25 opacity-75" : ""}`} key={row.studentId}>
                     <th
                       scope="row"
                       className="sticky left-0 z-10 border-b border-r border-border bg-background p-3 align-middle font-medium shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)] group-hover:bg-muted/30"
                     >
-                      <div className="font-medium text-foreground">{row.name}</div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className={`font-medium ${row.excluded ? "line-through text-muted-foreground" : "text-foreground"}`}>{row.name}</span>
+                        {row.excluded && (
+                          <Badge variant="outline" className="px-1.5 py-0 text-[10px] font-medium bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/30">
+                            Non - Aktif
+                          </Badge>
+                        )}
+                      </div>
                       {row.email && <div className="text-xs font-normal text-muted-foreground">{row.email}</div>}
                     </th>
                     <td className="border-b border-border p-3 align-middle">
                       {row.nim?.trim() ? (
                         <span className="font-mono text-xs">{row.nim}</span>
+                      ) : row.excluded ? (
+                        <span className="text-xs text-muted-foreground">—</span>
                       ) : (
                         <span className="text-xs text-amber-700 dark:text-amber-400">Belum diisi</span>
                       )}
                     </td>
                     <td className="border-b border-border p-3 align-middle">
-                      {renderNumberCell(row.documents.kelulusan)}
+                      {renderNumberCell(row.documents.kelulusan, row.excluded)}
                     </td>
                     <td className="border-b border-border p-3 align-middle">
-                      {renderNumberCell(row.documents.magang)}
+                      {renderNumberCell(row.documents.magang, row.excluded)}
                     </td>
                     <td className="sticky right-0 z-10 border-b border-l border-border bg-background p-3 text-center align-middle shadow-[-2px_0_4px_-2px_rgba(0,0,0,0.08)] group-hover:bg-muted/30">
                       <Button
@@ -723,7 +803,7 @@ function IssuanceScope({ batch, program }: { batch: Option; program: Option }) {
                         variant="outline"
                         size="sm"
                         aria-label={`Edit NIM & Nomor Sertifikat — ${row.name}`}
-                        disabled={locked || busy}
+                        disabled={busy || (locked && Boolean(row.excluded))}
                         onClick={() => {
                           setError("");
                           setModal({
@@ -733,6 +813,8 @@ function IssuanceScope({ batch, program }: { batch: Option; program: Option }) {
                             nim: row.nim ?? "",
                             kelulusan: row.documents.kelulusan.draftNumber ?? row.documents.kelulusan.officialNumber ?? "",
                             magang: row.documents.magang.draftNumber ?? row.documents.magang.officialNumber ?? "",
+                            excluded: Boolean(row.excluded),
+                            wasExcluded: Boolean(row.excluded),
                             officialKelulusan: row.documents.kelulusan.officialNumber,
                             officialMagang: row.documents.magang.officialNumber,
                           });
@@ -779,7 +861,7 @@ function IssuanceScope({ batch, program }: { batch: Option; program: Option }) {
                   Merilis sertifikat akan menerbitkan dokumen bagi mentee yang memenuhi syarat (<strong>NIM terisi</strong>, <strong>nomor tersinkron</strong>, <strong>logbook Bulan 1–4 Accepted</strong>, dan <strong>nilai Massive lengkap</strong> untuk Kelulusan).
                 </p>
                 <p className="text-xs">
-                  Status saat ini: NIM <strong>{nimSummary.filled}/{roster.rows.length}</strong> · Kelulusan <strong>{roster.summary.kelulusan.synced}/{roster.rows.length}</strong> · Magang <strong>{roster.summary.magang.synced}/{roster.rows.length}</strong> tersinkron.
+                  Status mentee aktif saat ini: NIM <strong>{nimSummary.filled}/{eligibleCount}</strong> · Kelulusan <strong>{roster.summary.kelulusan.synced}/{eligibleCount}</strong> · Magang <strong>{roster.summary.magang.synced}/{eligibleCount}</strong> tersinkron{excludedCount > 0 ? ` · ${excludedCount} mentee Non-Aktif dikecualikan` : ""}.
                 </p>
                 <p className="text-xs text-amber-700 dark:text-amber-400">
                   Selama rilis aktif, NIM dan nomor sertifikat terkunci dari perubahan. Pastikan Transkrip (Micro) program ini sudah dirilis terlebih dahulu.
@@ -834,6 +916,22 @@ function IssuanceScope({ batch, program }: { batch: Option; program: Option }) {
             </div>
 
             <form onSubmit={handleSaveModal} className="space-y-4">
+              <label className="flex items-start gap-2.5 rounded-lg border border-border bg-muted/40 p-3 text-sm cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={modal.excluded}
+                  disabled={busy || (locked && modal.wasExcluded)}
+                  onChange={e => setModal({ ...modal, excluded: e.target.checked })}
+                  className="mt-0.5 h-4 w-4 rounded border-input accent-destructive"
+                />
+                <span className="space-y-0.5">
+                  <span className="block font-medium text-foreground">Status Non - Aktif (Kecualikan dari Transkrip &amp; Sertifikat)</span>
+                  <span className="block text-xs text-muted-foreground">
+                    Mentee tetap dapat login ke LMS, tetapi Transkrip dan Sertifikat (Kelulusan &amp; Magang) tidak akan diterbitkan.
+                  </span>
+                </span>
+              </label>
+
               <label className="grid gap-1.5 text-sm font-medium">
                 <span>NIM</span>
                 <input
@@ -853,13 +951,13 @@ function IssuanceScope({ batch, program }: { batch: Option; program: Option }) {
                 <input
                   type="text"
                   maxLength={128}
-                  disabled={busy || locked}
-                  placeholder="Contoh: 0001/IL-CODING-BOOTCAMP/MICB/X/2026"
-                  value={modal.kelulusan}
+                  disabled={busy || locked || modal.excluded}
+                  placeholder={modal.excluded ? "Dikecualikan (Non - Aktif)" : "Contoh: 0001/IL-CODING-BOOTCAMP/MICB/X/2026"}
+                  value={modal.excluded ? "" : modal.kelulusan}
                   onChange={e => setModal({ ...modal, kelulusan: e.target.value })}
-                  className="h-9 rounded-md border border-input bg-background px-3 font-mono text-sm"
+                  className="h-9 rounded-md border border-input bg-background px-3 font-mono text-sm disabled:opacity-60"
                 />
-                {modal.officialKelulusan && (
+                {!modal.excluded && modal.officialKelulusan && (
                   <span className="text-xs font-normal text-muted-foreground font-mono">
                     Nomor resmi tersinkron: {modal.officialKelulusan}
                   </span>
@@ -871,13 +969,13 @@ function IssuanceScope({ batch, program }: { batch: Option; program: Option }) {
                 <input
                   type="text"
                   maxLength={128}
-                  disabled={busy || locked}
-                  placeholder="Contoh: 0001/IL-INTERNSHIP/MICB/X/2026"
-                  value={modal.magang}
+                  disabled={busy || locked || modal.excluded}
+                  placeholder={modal.excluded ? "Dikecualikan (Non - Aktif)" : "Contoh: 0001/IL-INTERNSHIP/MICB/X/2026"}
+                  value={modal.excluded ? "" : modal.magang}
                   onChange={e => setModal({ ...modal, magang: e.target.value })}
-                  className="h-9 rounded-md border border-input bg-background px-3 font-mono text-sm"
+                  className="h-9 rounded-md border border-input bg-background px-3 font-mono text-sm disabled:opacity-60"
                 />
-                {modal.officialMagang && (
+                {!modal.excluded && modal.officialMagang && (
                   <span className="text-xs font-normal text-muted-foreground font-mono">
                     Nomor resmi tersinkron: {modal.officialMagang}
                   </span>
@@ -885,12 +983,16 @@ function IssuanceScope({ batch, program }: { batch: Option; program: Option }) {
               </label>
 
               <p className="text-xs text-muted-foreground">
-                NIM tersimpan langsung; perubahan No. Sertifikat tersimpan sebagai draft dan baru menjadi nomor resmi setelah klik <strong>Sync Nomor Sertifikat</strong>.
+                {locked
+                  ? "Rilis sertifikat sedang aktif. Anda tetap dapat menandai mentee Non - Aktif agar akses dokumennya langsung dikecualikan."
+                  : "NIM tersimpan langsung; perubahan No. Sertifikat tersimpan sebagai draft dan baru menjadi nomor resmi setelah klik Sync Nomor Sertifikat."}
               </p>
 
               <div className="flex items-center justify-end gap-2 border-t border-border pt-3">
                 <Button type="button" variant="outline" disabled={busy} onClick={() => setModal(null)}>Batal</Button>
-                <Button type="submit" disabled={busy || locked}>Simpan</Button>
+                <Button type="submit" variant={modal.excluded && !modal.wasExcluded ? "destructive" : "default"} disabled={busy || (locked && modal.excluded === modal.wasExcluded)}>
+                  {locked && modal.excluded ? "Kecualikan Sekarang" : "Simpan"}
+                </Button>
               </div>
             </form>
           </div>
